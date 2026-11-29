@@ -686,7 +686,8 @@
     "configure_btn": "Configure",
     "invite_bot_btn": "Invite bot",
     "no_guilds": "You aren't an administrator or don't have the \"Manage Server\" permission on any server.",
-    "refresh_hint": "Refresh list (e.g. after inviting the bot)"
+    "refresh_hint": "Refresh list (e.g. after inviting the bot)",
+    "goto_hint": "Pick a server – you'll go straight to the right page."
   },
   "notifications": {
     "title": "Notifications",

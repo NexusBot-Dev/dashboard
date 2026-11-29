@@ -686,7 +686,8 @@
     "configure_btn": "Konfigurieren",
     "invite_bot_btn": "Bot einladen",
     "no_guilds": "Du bist auf keinem Server Administrator oder verfügst über die Berechtigung „Server verwalten“.",
-    "refresh_hint": "Liste aktualisieren (z.B. nach dem Einladen des Bots)"
+    "refresh_hint": "Liste aktualisieren (z.B. nach dem Einladen des Bots)",
+    "goto_hint": "Wähle den Server aus – danach geht es direkt zur passenden Seite."
   },
   "notifications": {
     "title": "Benachrichtigungen",

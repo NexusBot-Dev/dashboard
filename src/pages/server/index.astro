@@ -3,6 +3,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 import { getManageableGuilds } from '../../lib/manageableGuilds';
 import { getSession } from '../../lib/session';
 import { CLIENT_ID } from '../../lib/secrets';
+import { gotoUrl, parseGoto, takeGoto } from '../../lib/goto';
 
 const t = Astro.locals.t;
 
@@ -13,6 +14,14 @@ if (!session) {
   return Astro.redirect('/auth/login');
 }
 
+// Direktlink (?goto=shield usw.): aus der Adresse oder – nach dem Login – aus dem gemerkten Cookie
+const gotoParam = parseGoto(Astro.url.searchParams.get('goto'));
+const gotoStored = takeGoto(Astro.cookies);
+if (!gotoParam && gotoStored) {
+  return Astro.redirect(`/server/?goto=${gotoStored}`);   // Ziel sichtbar in der Adresse, übersteht Neuladen
+}
+const goto = gotoParam;
+
 let guilds: Awaited<ReturnType<typeof getManageableGuilds>> = [];
 let error: string | null = null;
 
@@ -21,6 +30,15 @@ try {
 } catch (err) {
   console.error('Fehler beim Laden der Discord-Guilds:', err);
   error = t('server_picker.load_error');
+}
+
+if (goto && !error) {
+  // Nur ein Server mit Nexus: Auswahl überspringen
+  const withBot = guilds.filter((g) => g.botPresent);
+  if (withBot.length === 1) {
+    return Astro.redirect(gotoUrl(withBot[0].guildId, goto));
+  }
+  guilds = guilds.map((g) => (g.botPresent ? { ...g, targetUrl: gotoUrl(g.guildId, goto) } : g));
 }
 ---
 
@@ -53,6 +71,12 @@ try {
         </span>
       </div>
     </div>
+
+    {goto && !error && (
+      <div data-goto-hint class="rounded-xl border border-primary-500/20 bg-primary-950/20 p-4">
+        <p class="text-sm text-primary-300">{t('server_picker.goto_hint')}</p>
+      </div>
+    )}
 
     {error && (
       <div class="rounded-xl border border-red-500/20 bg-red-950/20 p-4">

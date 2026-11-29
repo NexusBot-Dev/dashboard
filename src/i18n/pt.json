@@ -686,7 +686,8 @@
     "configure_btn": "Configurar",
     "invite_bot_btn": "Convidar o bot",
     "no_guilds": "Você não é administrador em nenhum servidor nem tem a permissão “Gerenciar servidor”.",
-    "refresh_hint": "Atualizar lista (ex.: após convidar o bot)"
+    "refresh_hint": "Atualizar lista (ex.: após convidar o bot)",
+    "goto_hint": "Escolha um servidor – em seguida você vai direto para a página certa."
   },
   "notifications": {
     "title": "Notificações",

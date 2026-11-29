@@ -26,6 +26,7 @@ export const SESSION_ENCRYPTION_KEY = 'e2e-session-encryption-key';
 export const USER_ID = '500000000000000001';
 export const GUILD_ID = '100000000000000001';        // User ist Owner, Bot ist drauf
 export const FOREIGN_GUILD_ID = '100000000000000002'; // User ist Mitglied ohne Rechte
+export const SECOND_GUILD_ID = '100000000000000003';  // User ist Owner, Bot ist (noch) nicht drauf
 export const SESSION_ID = 'e2e-test-session';        // Roh-Wert des Session-Cookies
 
 /** Umgebung für den Dashboard-Server (node dist/server/entry.mjs) */

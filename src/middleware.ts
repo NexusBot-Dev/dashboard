@@ -6,6 +6,7 @@ import { apiErrorMessage } from './lib/apiErrors';
 import { OWNER_DISCORD_ID } from './lib/secrets';
 import { OWNER_ONLY_MODULE_KEYS } from './config';
 import { isForeignRequest, isJsonContentType, isWriteRequest } from './lib/requestGuard';
+import { parseGoto, rememberGoto } from './lib/goto';
 
 function isPublicPath(pathname: string): boolean {
   if (pathname === '/') return true;
@@ -56,6 +57,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (isApiRoute && !isJsonContentType(context.request)) {
       return jsonError(415, apiErrorMessage(context.locals.t, 'invalid_request'));
     }
+  }
+
+  // Direktlink mit ?goto=… (src/lib/goto.ts): Ziel merken, damit es den Discord-Login übersteht
+  if (context.request.method === 'GET') {
+    const target = parseGoto(context.url.searchParams.get('goto'));
+    if (target) rememberGoto(context.cookies, target);
   }
 
   if (isPublicPath(pathname)) {

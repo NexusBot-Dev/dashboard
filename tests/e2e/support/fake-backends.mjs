@@ -5,7 +5,7 @@
 //   POST /__test/reset   { overrides?: { "<module>/<action>": { status, error } | { data } } }
 //   GET  /__test/calls   -> alle seit dem letzten Reset empfangenen Bot-Aufrufe
 import http from 'node:http';
-import { BOT_PORT, DISCORD_PORT, DASHBOARD_SECRET, GUILD_ID, FOREIGN_GUILD_ID, USER_ID } from './env.mjs';
+import { BOT_PORT, DISCORD_PORT, DASHBOARD_SECRET, GUILD_ID, FOREIGN_GUILD_ID, SECOND_GUILD_ID, USER_ID } from './env.mjs';
 import { defaultBotData } from './fixtures.mjs';
 
 let calls = [];
@@ -86,6 +86,7 @@ const discord = http.createServer(async (req, res) => {
     return send(res, 200, [
       { id: GUILD_ID, name: 'Testserver', icon: null, owner: true, permissions: OWNER_PERMS },
       { id: FOREIGN_GUILD_ID, name: 'Fremder Server', icon: null, owner: false, permissions: '0' },
+      { id: SECOND_GUILD_ID, name: 'Zweiter Server', icon: null, owner: true, permissions: OWNER_PERMS },
     ]);
   }
   return send(res, 404, { message: 'Not Found' });

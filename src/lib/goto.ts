@@ -14,6 +14,7 @@ export const GOTO_TARGETS = {
   tickets: 'tickets/',
   welcome: 'welcome/',
   goodbye: 'welcome/#goodbye',
+  'auto-roles': 'welcome/#auto-roles',
   boosts: 'welcome/#boosts',
   embeds: 'embeds/',
   giveaways: 'giveaways/',

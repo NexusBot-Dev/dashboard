@@ -11,7 +11,7 @@ const t = Astro.locals.t;
 const lang = Astro.locals.lang;
 const numberLocale = lang === 'en' ? 'en-US' : 'de-DE';
 
-const MODULE_KEYS = ['levels', 'welcome', 'reaction_roles', 'boosts', 'automod', 'stream_alerts', 'tickets'] as const;
+const MODULE_KEYS = ['levels', 'welcome', 'auto_roles', 'reaction_roles', 'boosts', 'automod', 'stream_alerts', 'tickets'] as const;
 
 async function getGuildData(id: string) {
   const [[settingsRows], [premiumRows]] = await Promise.all([
@@ -109,10 +109,11 @@ const fmt = (n: number | null | undefined) => (typeof n === 'number' ? n.toLocal
 // Jede Modulseite liegt direkt unter /server/<id>/<name>/ — dort wird das Modul auch ein- und ausgeschaltet
 const moduleHref = (key: string) => {
   if (key === 'boosts') return `/server/${guildId}/welcome/#boosts`; // Tab von Welcome & Boosts
+  if (key === 'auto_roles') return `/server/${guildId}/welcome/#auto-roles`;
   return `/server/${guildId}/${key.replace('_', '-')}/`;
 };
 const MODULE_LABELS: Record<string, string> = {
-  tickets: t('tickets.title'), levels: t('levels.title'), welcome: t('welcome.title'), boosts: t('boost.title'),
+  tickets: t('tickets.title'), levels: t('levels.title'), welcome: t('welcome.title'), auto_roles: t('auto_roles.title'), boosts: t('boost.title'),
   reaction_roles: t('reaction_roles.title'), automod: t('automod.title'), stream_alerts: t('stream_alerts.title'),
 };
 

@@ -1,6 +1,6 @@
 ---
-// Welcome & Boosts — eine Seite mit Tabs (Welcome · Goodbye · Boosts).
-// Im Bot bleiben es getrennte Module (welcome, boosts) mit eigenen Schaltern in der Modul-Übersicht.
+// Welcome & Boosts — eine Seite mit Tabs (Welcome · Goodbye · Auto-Rollen · Boosts).
+// Im Bot bleiben es getrennte Module (welcome, auto_roles, boosts) mit eigenen Schaltern.
 import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import ModuleToggle from '../../../../components/ModuleToggle.astro';
 import { getModuleStates } from '../../../../lib/modules';
@@ -35,6 +35,7 @@ async function getPremiumInfo(id: string) {
 }
 
 type MessageList = { messages: { id: number; message: string }[]; limit_free: number; limit_premium: number };
+type AutoRoles = { members: string[]; bots: string[]; limit: number; limit_free: number; limit_premium: number };
 const EMPTY_LIST: MessageList = { messages: [], limit_free: 1, limit_premium: 5 };
 
 const botInfoPromise = (async () => {
@@ -51,7 +52,20 @@ const botInfoPromise = (async () => {
   }
 })();
 
-const [settings, premium, botResult] = await Promise.all([getGuildSettings(guildId!), getPremiumInfo(guildId!), botInfoPromise]);
+// Auto-Rollen getrennt laden: Scheitert nur das (z. B. ältere Bot-Version), bleiben die übrigen Tabs nutzbar
+const autoRolesPromise = (async () => {
+  try {
+    const [autoRoles, rolesResult] = await Promise.all([
+      callGuildAction(Astro, 'auto_roles', 'get', guildId!),
+      callGuildAction(Astro, 'guild', 'roles', guildId!),
+    ]);
+    return { autoRoles: autoRoles as AutoRoles, roles: rolesResult.roles as { id: string; name: string }[] };
+  } catch {
+    return null;
+  }
+})();
+
+const [settings, premium, botResult, autoRolesResult] = await Promise.all([getGuildSettings(guildId!), getPremiumInfo(guildId!), botInfoPromise, autoRolesPromise]);
 
 if (!settings) {
   return Astro.redirect('/server');
@@ -80,8 +94,27 @@ const boostVars = { ...baseVars, count: String(boostCount) };
 const tabs = [
   { key: 'welcome', label: t('welcome.title') },
   { key: 'goodbye', label: t('welcome.goodbye_title') },
+  { key: 'auto-roles', label: t('auto_roles.title') },
   { key: 'boosts', label: t('boost.title') },
 ];
+
+// Auto-Rollen: beide Listen (Mitglieder, Bots) nutzen dieselbe Rollen-Auswahl
+const autoRolesReady = botOnline && autoRolesResult !== null;
+const autoRoles = autoRolesResult
+  ? {
+      members: autoRolesResult.autoRoles.members,
+      bots: autoRolesResult.autoRoles.bots,
+      limit: autoRolesResult.autoRoles.limit,
+      roles: autoRolesResult.roles.map((r) => ({ id: r.id, name: r.name })),
+    }
+  : { members: [], bots: [], limit: 0, roles: [] };
+const autoRolesPremiumMax = autoRolesResult && !premiumActive && autoRolesResult.autoRoles.limit_premium > autoRolesResult.autoRoles.limit
+  ? autoRolesResult.autoRoles.limit_premium
+  : null;
+const AUTO_ROLE_LISTS = [
+  { target: 'members', title: t('auto_roles.members_title') },
+  { target: 'bots', title: t('auto_roles.bots_title') },
+] as const;
 
 // Texte für das Seiten-Skript (src/scripts/pages/welcome.ts)
 const i18n = {
@@ -90,6 +123,9 @@ const i18n = {
   errorGeneric: t('common.error_generic'),
   errorServerTemplate: t('common.error_server'),
   unexpectedResponseTemplate: t('boost.unexpected_response'),
+  remove: t('common.remove'),
+  autoRolesCountTemplate: t('auto_roles.count'),   // enthält "{count}" und "{limit}"
+  autoRolesPlaceholder: t('auto_roles.select_placeholder'),
 };
 
 const SELECT = 'w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50';
@@ -106,7 +142,7 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
     </div>
   )}
 
-  <div id="welcome-page" data-config={JSON.stringify({ guildId, i18n })}>
+  <div id="welcome-page" data-config={JSON.stringify({ guildId, i18n, autoRoles, autoRolesReady })}>
     <Tabs tabs={tabs} label={t('nav.module_welcome')} />
 
     <!-- ═══ Welcome ═══ -->
@@ -173,6 +209,38 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
           <button id="save-goodbye-btn" type="button" disabled class={SAVE_BTN}>{t('common.save')}</button>
         </div>
       </section>
+    </div>
+
+    <!-- ═══ Auto-Rollen ═══ -->
+    <div role="tabpanel" id="tab-panel-auto-roles" aria-labelledby="tab-auto-roles" data-tab-panel="auto-roles" class="hidden">
+      <ModuleToggle guildId={guildId!} moduleKey="auto_roles" name={t('auto_roles.title')} enabled={moduleStates?.auto_roles ?? false} disabled={!botOnline}>{t('auto_roles.subtitle')}</ModuleToggle>
+
+      {botOnline && !autoRolesResult && (
+        <div class="rounded-lg border border-amber-900/50 bg-amber-950/10 px-4 py-3 mb-6">
+          <p class="text-sm text-amber-400">{t('auto_roles.load_error')}</p>
+        </div>
+      )}
+
+      {AUTO_ROLE_LISTS.map(({ target, title }) => (
+        <section id={`auto-roles-${target}`} class="rounded-xl glass-panel p-6 mb-6">
+          <h2 class="text-base font-bold text-white mb-4">{title}</h2>
+          <div id={`auto-roles-${target}-list`} class="flex flex-wrap gap-2 mb-1"></div>
+          <p id={`auto-roles-${target}-empty`} class="text-sm text-slate-400 mb-1">{t('auto_roles.none')}</p>
+          <p id={`auto-roles-${target}-count`} class="text-xs text-slate-400 mb-4"></p>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <select id={`auto-roles-${target}-select`} disabled aria-label={`${title}: ${t('auto_roles.select_placeholder')}`} class="w-full sm:w-80 px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"></select>
+            <button id={`auto-roles-${target}-add`} type="button" disabled class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+              {t('common.add')}
+            </button>
+          </div>
+        </section>
+      ))}
+
+      <div class="text-sm text-slate-400 space-y-1">
+        <p>{t('auto_roles.pending_hint')}</p>
+        <p>{t('auto_roles.dangerous_hint')}</p>
+        {autoRolesPremiumMax !== null && <p class="text-primary-400">{t('auto_roles.premium_hint', { max: autoRolesPremiumMax })}</p>}
+      </div>
     </div>
 
     <!-- ═══ Boosts ═══ -->

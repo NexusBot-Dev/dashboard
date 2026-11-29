@@ -168,6 +168,9 @@ export const defaultBotData = {
   'welcome/add-message': (body) => ({ id: 9, message: body.message }),
   'welcome/edit-message': (body) => ({ id: Number(body.message_id), message: body.message }),
   'welcome/delete-message': (body) => ({ id: Number(body.message_id) }),
+  // Auto-Rollen (Tab auf der Welcome-Seite): „Mods“ für Mitglieder, keine für Bots, Free-Limit 2
+  'auto_roles/get': { members: [ROLES[0].id], bots: [], limit: 2, limit_free: 2, limit_premium: 5 },
+  'auto_roles/set': (body) => ({ target: body.target, role_ids: body.role_ids }),
   'boosts/list': {
     messages: [{ id: 1, message: 'Danke {user} für den Boost! **{server}** hat <b>{count}</b> Boosts' }],
     limit_free: 2, limit_premium: 5,

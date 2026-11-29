@@ -414,6 +414,19 @@
     "save_error_prefix": "Fehler beim Speichern: ",
     "delete_error_prefix": "Fehler beim Löschen: "
   },
+  "auto_roles": {
+    "title": "Auto-Rollen",
+    "subtitle": "Neue Mitglieder und Bots bekommen diese Rollen automatisch, sobald sie dem Server beitreten.",
+    "pending_hint": "Müssen neue Mitglieder bei dir erst die Regeln akzeptieren, vergibt Nexus die Rollen danach.",
+    "members_title": "Rollen für neue Mitglieder",
+    "bots_title": "Rollen für neue Bots",
+    "none": "Noch keine Rollen.",
+    "select_placeholder": "Rolle auswählen…",
+    "count": "{count} / {limit} Rollen",
+    "premium_hint": "Mit Premium bis zu {max} Rollen je Liste.",
+    "dangerous_hint": "Rollen mit Moderations- oder Admin-Rechten können keine Auto-Rollen sein – die bekäme sonst jeder, der beitritt.",
+    "load_error": "Die Auto-Rollen konnten nicht geladen werden. Bitte lade die Seite später neu."
+  },
   "moderation": {
     "title": "Moderation",
     "subtitle": "Kick, Ban und Timeout laufen über Slash-Commands. Hier siehst du eine Übersicht der aktuell gebannten und im Timeout befindlichen Mitglieder.",

@@ -414,6 +414,19 @@
     "save_error_prefix": "Erro ao salvar: ",
     "delete_error_prefix": "Erro ao excluir: "
   },
+  "auto_roles": {
+    "title": "Cargos automáticos",
+    "subtitle": "Novos membros e bots recebem estes cargos automaticamente assim que entram no servidor.",
+    "pending_hint": "Se novos membros precisam aceitar suas regras primeiro, o Nexus dá os cargos depois.",
+    "members_title": "Cargos para novos membros",
+    "bots_title": "Cargos para novos bots",
+    "none": "Ainda não há cargos.",
+    "select_placeholder": "Selecione um cargo…",
+    "count": "{count} / {limit} cargos",
+    "premium_hint": "Até {max} cargos por lista com Premium.",
+    "dangerous_hint": "Cargos com permissões de moderação ou administração não podem ser cargos automáticos: todos que entrassem os receberiam.",
+    "load_error": "Não foi possível carregar os cargos automáticos. Recarregue a página mais tarde."
+  },
   "moderation": {
     "title": "Moderação",
     "subtitle": "Expulsar, banir e dar timeout funcionam por comandos de barra (slash). Aqui você vê uma visão geral dos membros atualmente banidos e em timeout.",

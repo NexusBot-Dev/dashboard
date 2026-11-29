@@ -3,6 +3,7 @@
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
 import { setupChannelSettings } from '../channel-setting';
+import { setupChipPicker } from '../chip-picker';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupMessageEditors } from '../message-editor';
 import { isSwitchOn, setSwitch } from '../switch';
@@ -10,7 +11,9 @@ import { setupTabs } from '../tabs';
 
 interface WelcomeConfig {
   guildId: string;
-  i18n: ApiMessages & { save: string; saving: string };
+  i18n: ApiMessages & { save: string; saving: string; remove: string; autoRolesCountTemplate: string; autoRolesPlaceholder: string };
+  autoRoles: { members: string[]; bots: string[]; limit: number; roles: { id: string; name: string }[] };
+  autoRolesReady: boolean;   // Bot online und Auto-Rollen geladen
 }
 
 type I18n = WelcomeConfig['i18n'];
@@ -50,13 +53,36 @@ function setupGoodbye(api: DashboardApi, i18n: I18n) {
   });
 }
 
+// ─── Auto-Rollen: je eine Chip-Liste für Mitglieder und Bots ─────────────────
+function setupAutoRoles(api: DashboardApi, config: WelcomeConfig) {
+  const { i18n, autoRoles } = config;
+  for (const target of ['members', 'bots'] as const) {
+    const prefix = `auto-roles-${target}`;
+    setupChipPicker(api, {
+      elements: { select: `${prefix}-select`, add: `${prefix}-add`, list: `${prefix}-list`, empty: `${prefix}-empty`, count: `${prefix}-count` },
+      items: autoRoles.roles.map((role) => ({ id: role.id, chip: `@${role.name}`, option: role.name })),
+      ids: autoRoles[target],
+      limit: autoRoles.limit,
+      placeholder: i18n.autoRolesPlaceholder,
+      module: 'auto_roles',
+      action: 'set',
+      payload: { target },
+      botOnline: config.autoRolesReady,
+      i18n: { remove: i18n.remove, countTemplate: i18n.autoRolesCountTemplate },
+      payloadKey: 'role_ids',
+      resultKey: 'role_ids',
+    });
+  }
+}
+
 function setupWelcomePage() {
   // Auf anderen Seiten gibt es das Element nicht — dann ist nichts zu tun
   const root = byId('welcome-page');
   if (!root) return;
 
   // Konfiguration bei jedem Aufruf neu lesen: nach einem Serverwechsel gilt die neue guildId
-  const { guildId, i18n } = readPageConfig<WelcomeConfig>(root);
+  const config = readPageConfig<WelcomeConfig>(root);
+  const { guildId, i18n } = config;
   const api = createDashboardApi(guildId, i18n);
 
   setupTabs(root);
@@ -64,6 +90,7 @@ function setupWelcomePage() {
   setupMessageEditors(api);
   setupChannelSettings(api, i18n);
   setupGoodbye(api, i18n);
+  setupAutoRoles(api, config);
 }
 
 document.addEventListener('astro:page-load', setupWelcomePage);

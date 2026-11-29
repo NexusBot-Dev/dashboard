@@ -7,7 +7,7 @@ import { FOREIGN_GUILD_ID, GUILD_ID } from './support/env.mjs';
 
 // Entspricht dem DB-Standardwert der Spalte modules
 const DEFAULT_MODULES = {
-  moderation: true, levels: false, welcome: false, reaction_roles: false, boosts: false,
+  moderation: true, levels: false, welcome: false, auto_roles: false, reaction_roles: false, boosts: false,
   embeds: false, automod: false, stream_alerts: true, tickets: true,
 };
 
@@ -25,6 +25,7 @@ const PAGES = [
   { path: 'stream-alerts/', key: 'stream_alerts', name: () => t('stream_alerts.title') },
   { path: 'tickets/', key: 'tickets', name: () => t('tickets.title') },
   { path: 'welcome/', key: 'welcome', name: () => t('welcome.title') },
+  { path: 'welcome/#auto-roles', key: 'auto_roles', name: () => t('auto_roles.title') },   // Tab von Welcome & Boosts
 ];
 
 const moduleSwitch = (page: Page, key: string) => page.locator(`[data-module-switch="${key}"]`);
@@ -114,6 +115,9 @@ test.describe('Übersicht', () => {
     await expect(status('stream_alerts')).toHaveAttribute('data-enabled', 'true');
     await expect(status('levels')).toHaveAttribute('href', `/server/${GUILD_ID}/levels/`);
     await expect(status('boosts')).toHaveAttribute('href', `/server/${GUILD_ID}/welcome/#boosts`);
+    await expect(status('auto_roles')).toHaveAttribute('href', `/server/${GUILD_ID}/welcome/#auto-roles`);
+    await expect(status('auto_roles')).toHaveAttribute('data-enabled', 'false');
+    await expect(status('auto_roles')).toContainText(t('auto_roles.title'));
     await expect(status('reaction_roles')).toHaveAttribute('href', `/server/${GUILD_ID}/reaction-roles/`);
   });
 });

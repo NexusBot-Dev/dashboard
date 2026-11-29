@@ -414,6 +414,19 @@
     "save_error_prefix": "Error al guardar: ",
     "delete_error_prefix": "Error al eliminar: "
   },
+  "auto_roles": {
+    "title": "Roles automáticos",
+    "subtitle": "Los nuevos miembros y bots reciben estos roles automáticamente en cuanto se unen al servidor.",
+    "pending_hint": "Si los nuevos miembros deben aceptar primero tus reglas, Nexus les da los roles después.",
+    "members_title": "Roles para nuevos miembros",
+    "bots_title": "Roles para nuevos bots",
+    "none": "Todavía no hay roles.",
+    "select_placeholder": "Selecciona un rol…",
+    "count": "{count} / {limit} roles",
+    "premium_hint": "Hasta {max} roles por lista con Premium.",
+    "dangerous_hint": "Los roles con permisos de moderación o administración no pueden ser roles automáticos: los recibiría cualquiera que se una.",
+    "load_error": "No se pudieron cargar los roles automáticos. Vuelve a cargar la página más tarde."
+  },
   "moderation": {
     "title": "Moderación",
     "subtitle": "Kick, ban y timeout se ejecutan mediante comandos de barra. Aquí ves un resumen de los miembros baneados y en timeout actualmente.",

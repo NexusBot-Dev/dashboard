@@ -147,6 +147,36 @@ test.describe('Übersicht', () => {
   });
 });
 
+test.describe('Handy', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('keine seitliche Scrollleiste, in keinem Tab — auch mit langen Namen und offener Bearbeitung', async ({ page }) => {
+    const long = 'EinSehrLangerStreamer2026';   // 25 Zeichen, so lang wie ein Twitch-Name höchstens sein darf
+    await resetBot(withSubs({
+      twitch: [{ ...TWITCH, streamer_name: long, message: 'Eine längere Nachricht, die auf dem Handy umbrechen muss 🎉' }],
+      youtube: [{ ...YOUTUBE, uploads: { videos: true, shorts: true, ping: true, channel_id: CHANNELS[1].id, channel_name: CHANNELS[1].name, message: null } }],
+    }));
+    await page.goto(PAGE);
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await expect(subRow(page, 11)).toBeVisible();
+    expect(await overflow()).toBe(0);
+    // Status und Buttons stehen unter dem Namen, der Name ist ganz zu lesen
+    const name = subRow(page, 11).locator('[data-field="name"]');
+    const edit = subRow(page, 11).locator('[data-edit-sub]');
+    expect((await edit.boundingBox())!.y).toBeGreaterThan((await name.boundingBox())!.y + 10);
+    expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+    for (const tab of ['twitch', 'kick', 'youtube', 'schedule']) {
+      await page.locator(`#tab-${tab}`).click();
+      await expect(page.locator(`#tab-panel-${tab}`)).toBeVisible();
+      expect(await overflow(), tab).toBe(0);
+    }
+    await page.locator('#tab-alerts').click();
+    await openEditor(page, 12, 'youtube');
+    expect(await overflow()).toBe(0);
+  });
+});
+
 test.describe('Ping-Rollen', () => {
   test('Speichern sendet die Rolle, „Keine“ sendet null', async ({ page }) => {
     await page.goto(PAGE);

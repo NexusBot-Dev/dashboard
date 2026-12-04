@@ -776,5 +776,37 @@
   "emoji_picker": {
     "open": "Choose emoji",
     "server_emojis": "Server emojis"
+  },
+  "greeting_style": {
+    "title": "Appearance",
+    "intro": "How the message looks in Discord.",
+    "load_error": "The appearance could not be loaded. Is an older bot version still running?",
+    "style_label": "Display",
+    "style_embed": "Embed",
+    "style_text": "Plain text",
+    "style_embed_hint": "Box with title, avatar and color.",
+    "style_text_hint_welcome": "Normal message without a box. {user} pings the new member.",
+    "style_text_hint_boost": "Normal message without a box. If {user} is in the text, the member is pinged.",
+    "style_text_hint_goodbye": "Normal message without a box. The member has already left, so only their name is shown.",
+    "title_label": "Title",
+    "title_placeholder": "Default: {title}",
+    "title_hint": "Empty = default title. In plain text, only a custom title is shown, in bold on the first line.",
+    "image_label": "Image/GIF",
+    "image_hint": "Direct image links only (.png, .jpg, .gif, .webp). Discord does not show Tenor or Giphy page links.",
+    "image_invalid": "The link must start with https:// and must not contain spaces.",
+    "image_broken": "The image cannot be loaded. Is it a direct image link? You can still save it.",
+    "color_label": "Color",
+    "color_custom": "Custom color",
+    "color_premium_hint": "Custom color with Premium, otherwise the server color.",
+    "rules_label": "Greet only after the rules are accepted",
+    "rules_hint": "Only takes effect if new members must accept the rules first (Onboarding or membership screening). Otherwise they are greeted right away.",
+    "mention_label": "Mention the member above the embed",
+    "mention_hint": "Pings the new member. In plain text this always happens.",
+    "tier_label": "Message on a new boost level",
+    "tier_hint": "For example “Level 2 unlocked!” with the new perks. Uses the display, color and image from here.",
+    "preview_label": "Preview",
+    "default_title_welcome": "👋 Welcome!",
+    "default_title_boost": "🚀 New Server Boost!",
+    "default_title_goodbye": "👋 Goodbye!"
   }
 }

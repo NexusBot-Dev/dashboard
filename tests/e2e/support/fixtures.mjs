@@ -1,6 +1,11 @@
 // Standard-Antworten des Fake-Bots. Ein Test kann einzelne Aktionen per /__test/reset überschreiben.
 // Werte als Funktion bekommen den Request-Body (z.B. um gespeicherte Werte zurückzugeben).
 
+// Aussehen einer Willkommens-, Boost- oder Abschiedsnachricht ohne eigene Einstellungen (Bot: greetings/get-styles)
+export const GREETING_STYLE = {
+  style: 'embed', title: null, image_url: null, color: null, mention_user: false, wait_for_rules: false, tier_message: false,
+};
+
 export const CHANNELS = [
   { id: '200000000000000001', name: 'support' },
   { id: '200000000000000002', name: 'ticket-logs' },
@@ -171,6 +176,15 @@ export const defaultBotData = {
   // Auto-Rollen (Tab auf der Welcome-Seite): „Mods“ für Mitglieder, keine für Bots, Free-Limit 2
   'auto_roles/get': { members: [ROLES[0].id], bots: [], limit: 2, limit_free: 2, limit_premium: 5 },
   'auto_roles/set': (body) => ({ target: body.target, role_ids: body.role_ids }),
+  'greetings/get-styles': {
+    premium: false,
+    styles: Object.fromEntries(['welcome', 'boost', 'goodbye'].map((kind) => [kind, { ...GREETING_STYLE }])),
+  },
+  // Antwortet wie der Bot: gespeicherte Werte (leere Texte → null), nicht gesendete Felder bleiben Standard
+  'greetings/set-style': (body) => ({
+    ...GREETING_STYLE, ...Object.fromEntries(Object.entries(body).filter(([k]) => k in GREETING_STYLE)),
+    title: body.title?.trim() || null, image_url: body.image_url?.trim() || null, color: body.color ?? null, kind: body.kind,
+  }),
   'boosts/list': {
     messages: [{ id: 1, message: 'Danke {user} für den Boost! **{server}** hat <b>{count}</b> Boosts' }],
     limit_free: 2, limit_premium: 5,

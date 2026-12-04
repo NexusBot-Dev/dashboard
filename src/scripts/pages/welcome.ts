@@ -4,6 +4,7 @@
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
 import { setupChannelSettings } from '../channel-setting';
 import { setupChipPicker } from '../chip-picker';
+import { setupGreetingStyles } from '../greeting-style';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupMessageEditors } from '../message-editor';
 import { isSwitchOn, setSwitch } from '../switch';
@@ -88,6 +89,7 @@ function setupWelcomePage() {
   setupTabs(root);
   setupMarkdownToolbars();
   setupMessageEditors(api);
+  setupGreetingStyles(api);
   setupChannelSettings(api, i18n);
   setupGoodbye(api, i18n);
   setupAutoRoles(api, config);

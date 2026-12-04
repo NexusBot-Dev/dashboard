@@ -776,5 +776,37 @@
   "emoji_picker": {
     "open": "Elegir emoji",
     "server_emojis": "Emojis del servidor"
+  },
+  "greeting_style": {
+    "title": "Apariencia",
+    "intro": "Así se ve el mensaje en Discord.",
+    "load_error": "No se pudo cargar la apariencia. ¿Sigue funcionando una versión antigua del bot?",
+    "style_label": "Formato",
+    "style_embed": "Embed",
+    "style_text": "Texto simple",
+    "style_embed_hint": "Recuadro con título, avatar y color.",
+    "style_text_hint_welcome": "Mensaje normal sin recuadro. {user} menciona al nuevo miembro.",
+    "style_text_hint_boost": "Mensaje normal sin recuadro. Si {user} está en el texto, se menciona al miembro.",
+    "style_text_hint_goodbye": "Mensaje normal sin recuadro. El miembro ya se fue, por eso solo aparece su nombre.",
+    "title_label": "Título",
+    "title_placeholder": "Predeterminado: {title}",
+    "title_hint": "Vacío = título predeterminado. En texto simple solo aparece un título propio, en negrita en la primera línea.",
+    "image_label": "Imagen/GIF",
+    "image_hint": "Solo enlaces directos a imágenes (.png, .jpg, .gif, .webp). Discord no muestra enlaces a páginas de Tenor o Giphy.",
+    "image_invalid": "El enlace debe empezar por https:// y no puede contener espacios.",
+    "image_broken": "No se puede cargar la imagen. ¿Es un enlace directo? Aun así puedes guardarlo.",
+    "color_label": "Color",
+    "color_custom": "Color propio",
+    "color_premium_hint": "Color propio con Premium; si no, el color del servidor.",
+    "rules_label": "Saludar solo tras aceptar las reglas",
+    "rules_hint": "Solo funciona si los nuevos miembros deben aceptar primero las reglas (Onboarding o verificación de miembros). Si no, se les saluda al instante.",
+    "mention_label": "Mencionar al miembro sobre el embed",
+    "mention_hint": "Menciona al nuevo miembro. En texto simple ocurre siempre.",
+    "tier_label": "Mensaje al subir de nivel de boost",
+    "tier_hint": "Por ejemplo «¡Nivel 2 desbloqueado!» con las nuevas ventajas. Usa el formato, el color y la imagen de aquí.",
+    "preview_label": "Vista previa",
+    "default_title_welcome": "👋 ¡Bienvenido!",
+    "default_title_boost": "🚀 ¡Nuevo Boost del Servidor!",
+    "default_title_goodbye": "👋 ¡Hasta luego!"
   }
 }

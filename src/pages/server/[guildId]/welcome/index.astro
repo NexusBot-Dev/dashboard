@@ -7,6 +7,7 @@ import { getModuleStates } from '../../../../lib/modules';
 import Badge from '../../../../components/Badge.astro';
 import Tabs from '../../../../components/Tabs.astro';
 import MessageListEditor from '../../../../components/MessageListEditor.astro';
+import GreetingStyle, { type GreetingKind, type GreetingStyleValue } from '../../../../components/GreetingStyle.astro';
 import pool from '../../../../lib/db';
 import { callGuildAction } from '../../../../lib/botApi';
 import { renderPreview } from '../../../../lib/discordMarkdown';
@@ -19,7 +20,7 @@ const lang = Astro.locals.lang;
 
 async function getGuildSettings(id: string) {
   const [rows] = await pool.query(
-    `SELECT guild_id, welcome_channel_id, goodbye_channel_id, goodbye_enabled, boost_channel_id
+    `SELECT guild_id, welcome_channel_id, goodbye_channel_id, goodbye_enabled, boost_channel_id, color
      FROM guild_settings WHERE guild_id = ?`,
     [id]
   );
@@ -65,7 +66,17 @@ const autoRolesPromise = (async () => {
   }
 })();
 
-const [settings, premium, botResult, autoRolesResult] = await Promise.all([getGuildSettings(guildId!), getPremiumInfo(guildId!), botInfoPromise, autoRolesPromise]);
+// Aussehen (Darstellung, Titel, Bild, Farbe) getrennt laden: Scheitert nur das, bleibt der Rest der Seite nutzbar
+const stylesPromise = (async () => {
+  try {
+    const result = await callGuildAction(Astro, 'greetings', 'get-styles', guildId!);
+    return result.styles as Record<GreetingKind, GreetingStyleValue>;
+  } catch {
+    return null;
+  }
+})();
+
+const [settings, premium, botResult, autoRolesResult, styles] = await Promise.all([getGuildSettings(guildId!), getPremiumInfo(guildId!), botInfoPromise, autoRolesPromise, stylesPromise]);
 
 if (!settings) {
   return Astro.redirect('/server');
@@ -90,6 +101,26 @@ const displayName = session?.globalName || session?.username || 'User';
 const baseVars = { user: `@${displayName}`, username: displayName, server: guildName };
 const welcomeVars = { ...baseVars, membercount: (1284).toLocaleString(intlLocale(lang)) };
 const boostVars = { ...baseVars, count: String(boostCount) };
+
+// Vorschau im Bereich „Aussehen“: erste eigene Nachricht (die der Bot zufällig wählt) oder der Standardtext.
+// Im Embed steht {user} bei Willkommen und Abschied fett statt als Erwähnung (wie im Bot), beim Boost als Erwähnung.
+const bold = { user: `**${displayName}**` };
+const welcomeSample = welcomeList.messages[0]?.message ?? t('welcome.default_welcome_message');
+const boostSample = boostList.messages[0]?.message ?? t('boost.default_message');
+const goodbyeSample = t('welcome.default_goodbye_message');
+const stylePreviews = {
+  welcome: { embed: renderPreview(welcomeSample, { ...welcomeVars, ...bold }), text: renderPreview(welcomeSample, welcomeVars) },
+  boost: { embed: renderPreview(boostSample, boostVars), text: renderPreview(boostSample, boostVars) },
+  goodbye: { embed: renderPreview(goodbyeSample, { ...welcomeVars, ...bold }), text: renderPreview(goodbyeSample, { ...welcomeVars, ...bold }) },
+};
+// Farbe ohne eigene Einstellung: Serverfarbe (nur mit Premium), sonst Nexus-Türkis — wie db_settings.get_color im Bot
+const DEFAULT_ACCENT = '#00f5d4';
+const storedColor = Number(settings.color);
+const serverColor = premiumActive && storedColor > 0 && storedColor <= 0xffffff ? '#' + storedColor.toString(16).padStart(6, '0') : DEFAULT_ACCENT;
+const styleProps = (kind: GreetingKind) => ({
+  kind, value: styles?.[kind] ?? null, premiumActive, botOnline, serverColor, previewName: displayName,
+  previewEmbedHtml: stylePreviews[kind].embed, previewTextHtml: stylePreviews[kind].text,
+});
 
 const tabs = [
   { key: 'welcome', label: t('welcome.title') },
@@ -165,6 +196,8 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
         </div>
       </section>
 
+      <GreetingStyle {...styleProps('welcome')} />
+
       <MessageListEditor
         module="welcome" textKey="welcome"
         messages={welcomeList.messages} limitFree={welcomeList.limit_free} limitPremium={welcomeList.limit_premium}
@@ -209,6 +242,8 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
           <button id="save-goodbye-btn" type="button" disabled class={SAVE_BTN}>{t('common.save')}</button>
         </div>
       </section>
+
+      <div class="mt-6"><GreetingStyle {...styleProps('goodbye')} /></div>
     </div>
 
     <!-- ═══ Auto-Rollen ═══ -->
@@ -279,6 +314,8 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
           <button type="button" data-role="save" disabled class={SAVE_BTN}>{t('common.save')}</button>
         </div>
       </section>
+
+      <GreetingStyle {...styleProps('boost')} />
 
       <MessageListEditor
         module="boosts" textKey="boost"

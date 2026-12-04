@@ -776,5 +776,37 @@
   "emoji_picker": {
     "open": "Emoji auswählen",
     "server_emojis": "Server-Emojis"
+  },
+  "greeting_style": {
+    "title": "Aussehen",
+    "intro": "So sieht die Nachricht in Discord aus.",
+    "load_error": "Das Aussehen konnte nicht geladen werden. Läuft noch eine ältere Bot-Version?",
+    "style_label": "Darstellung",
+    "style_embed": "Embed",
+    "style_text": "Klartext",
+    "style_embed_hint": "Kasten mit Titel, Avatar und Farbe.",
+    "style_text_hint_welcome": "Normale Nachricht ohne Kasten. {user} pingt das neue Mitglied.",
+    "style_text_hint_boost": "Normale Nachricht ohne Kasten. Steht {user} im Text, wird das Mitglied gepingt.",
+    "style_text_hint_goodbye": "Normale Nachricht ohne Kasten. Das Mitglied ist schon weg, deshalb steht dort nur sein Name.",
+    "title_label": "Titel",
+    "title_placeholder": "Standard: {title}",
+    "title_hint": "Leer = Standardtitel. Im Klartext erscheint nur ein eigener Titel, fett in der ersten Zeile.",
+    "image_label": "Bild/GIF",
+    "image_hint": "Nur direkte Bildlinks (.png, .jpg, .gif, .webp). Seitenlinks von Tenor oder Giphy zeigt Discord nicht an.",
+    "image_invalid": "Der Link muss mit https:// beginnen und darf keine Leerzeichen enthalten.",
+    "image_broken": "Das Bild lässt sich nicht laden. Ist es ein direkter Bildlink? Speichern geht trotzdem.",
+    "color_label": "Farbe",
+    "color_custom": "Eigene Farbe",
+    "color_premium_hint": "Eigene Farbe mit Premium, sonst die Serverfarbe.",
+    "rules_label": "Erst nach Regel-Bestätigung begrüßen",
+    "rules_hint": "Wirkt nur, wenn neue Mitglieder erst die Regeln bestätigen müssen (Onboarding oder Mitgliedschafts-Screening). Sonst wird sofort begrüßt.",
+    "mention_label": "Mitglied über dem Embed erwähnen",
+    "mention_hint": "Pingt das neue Mitglied. Im Klartext passiert das immer.",
+    "tier_label": "Meldung bei neuer Boost-Stufe",
+    "tier_hint": "Zum Beispiel „Stufe 2 freigeschaltet!“ mit den neuen Vorteilen. Nutzt Darstellung, Farbe und Bild von hier.",
+    "preview_label": "Vorschau",
+    "default_title_welcome": "👋 Willkommen!",
+    "default_title_boost": "🚀 Neuer Server Boost!",
+    "default_title_goodbye": "👋 Auf Wiedersehen!"
   }
 }

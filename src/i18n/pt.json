@@ -776,5 +776,37 @@
   "emoji_picker": {
     "open": "Escolher emoji",
     "server_emojis": "Emojis do servidor"
+  },
+  "greeting_style": {
+    "title": "Aparência",
+    "intro": "É assim que a mensagem aparece no Discord.",
+    "load_error": "Não foi possível carregar a aparência. Uma versão antiga do bot ainda está rodando?",
+    "style_label": "Formato",
+    "style_embed": "Embed",
+    "style_text": "Texto simples",
+    "style_embed_hint": "Caixa com título, avatar e cor.",
+    "style_text_hint_welcome": "Mensagem normal sem caixa. {user} menciona o novo membro.",
+    "style_text_hint_boost": "Mensagem normal sem caixa. Se {user} estiver no texto, o membro é mencionado.",
+    "style_text_hint_goodbye": "Mensagem normal sem caixa. O membro já saiu, por isso aparece só o nome.",
+    "title_label": "Título",
+    "title_placeholder": "Padrão: {title}",
+    "title_hint": "Vazio = título padrão. Em texto simples só aparece um título próprio, em negrito na primeira linha.",
+    "image_label": "Imagem/GIF",
+    "image_hint": "Somente links diretos de imagens (.png, .jpg, .gif, .webp). O Discord não exibe links de páginas do Tenor ou Giphy.",
+    "image_invalid": "O link deve começar com https:// e não pode conter espaços.",
+    "image_broken": "Não foi possível carregar a imagem. É um link direto? Você ainda pode salvar.",
+    "color_label": "Cor",
+    "color_custom": "Cor própria",
+    "color_premium_hint": "Cor própria com Premium; caso contrário, a cor do servidor.",
+    "rules_label": "Saudar só após aceitar as regras",
+    "rules_hint": "Só funciona se novos membros precisarem aceitar as regras primeiro (Onboarding ou triagem de membros). Caso contrário, são saudados imediatamente.",
+    "mention_label": "Mencionar o membro acima do embed",
+    "mention_hint": "Menciona o novo membro. Em texto simples isso sempre acontece.",
+    "tier_label": "Mensagem ao subir de nível de boost",
+    "tier_hint": "Por exemplo “Nível 2 desbloqueado!” com as novas vantagens. Usa o formato, a cor e a imagem daqui.",
+    "preview_label": "Prévia",
+    "default_title_welcome": "👋 Boas-vindas!",
+    "default_title_boost": "🚀 Novo Boost no Servidor!",
+    "default_title_goodbye": "👋 Até logo!"
   }
 }

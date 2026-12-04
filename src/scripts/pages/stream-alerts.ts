@@ -9,6 +9,7 @@ import {
   type ScheduleEntry, type ScheduleOverview, type ScheduleTexts,
 } from '../../lib/streamSchedule';
 import { renderPreview } from '../../lib/discordMarkdown';
+import { UPLOADS_OFF, uploadsRowText, type UploadSettings, type UploadTexts } from '../../lib/streamUploads';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { isSwitchOn, setSwitch } from '../switch';
 import { setupTabs } from '../tabs';
@@ -30,6 +31,7 @@ interface StreamAlertsConfig {
     alertDifferentChannels: string;
     confirmRemoveLink: string;
     channelDeleted: string;
+    uploads: UploadTexts;
     schedule: ScheduleTexts;
     scheduleCustom: ScheduleCustomTexts;
   };
@@ -60,6 +62,55 @@ const cloneTemplate = (id: string) =>
 
 const targetText = (channelName: string | undefined, message: string) =>
   `→ #${channelName}${message ? ` · "${message}"` : ''}`;
+
+const readUploads = (row: HTMLElement): UploadSettings =>
+  (row.dataset.uploads ? JSON.parse(row.dataset.uploads) as UploadSettings : UPLOADS_OFF);
+
+/** Einstellungen „Neue Videos“ in der Zeile merken und anzeigen */
+function showUploads(row: HTMLElement, uploads: UploadSettings, texts: UploadTexts) {
+  row.dataset.uploads = JSON.stringify(uploads);
+  const el = row.querySelector('[data-field="uploads"]')!;
+  const text = uploadsRowText(uploads, texts);
+  el.textContent = text;
+  el.classList.toggle('hidden', !text);
+}
+
+/** Bereich „Neue Videos“ im Formular (nur YouTube) */
+function uploadsForm() {
+  const section = byId('sub-uploads');
+  const switches = {
+    videos: byId<HTMLButtonElement>('uploads-videos'),
+    shorts: byId<HTMLButtonElement>('uploads-shorts'),
+    ping: byId<HTMLButtonElement>('uploads-ping'),
+  };
+  const channel = byId<HTMLSelectElement>('uploads-channel');
+  const message = byId<HTMLInputElement>('uploads-message');
+  if (!section || !switches.videos || !switches.shorts || !switches.ping || !channel || !message) return null;
+  Object.values(switches).forEach((el) => el!.addEventListener('click', () => setSwitch(el!, !isSwitchOn(el!))));
+
+  return {
+    show(visible: boolean) { section.classList.toggle('hidden', !visible); },
+    fill(uploads: UploadSettings) {
+      setSwitch(switches.videos!, uploads.videos);
+      setSwitch(switches.shorts!, uploads.shorts);
+      setSwitch(switches.ping!, uploads.ping);
+      // Gelöschter Channel steht nicht in der Liste — dann wieder „wie die Livestreams“
+      channel.value = uploads.channel_id ?? '';
+      if (channel.value !== (uploads.channel_id ?? '')) channel.value = '';
+      message.value = uploads.message ?? '';
+    },
+    /** Payload für set-uploads */
+    read() {
+      return {
+        videos: isSwitchOn(switches.videos!),
+        shorts: isSwitchOn(switches.shorts!),
+        ping: isSwitchOn(switches.ping!),
+        channel_id: channel.value || null,
+        message: message.value.trim() || null,
+      };
+    },
+  };
+}
 
 function setupPingRoles(root: HTMLElement, api: DashboardApi, i18n: I18n) {
   const saveBtn = byId<HTMLButtonElement>('save-ping-roles-btn');
@@ -511,6 +562,9 @@ function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig) {
     || !messageInput || !confirmBtn || !cancelBtn) return;
 
   let editingRow: HTMLElement | null = null;
+  const uploads = uploadsForm();
+  const isYouTube = () => platformSelect!.value === 'youtube';
+  platformSelect.addEventListener('change', () => uploads?.show(isYouTube()));
 
   function openForm(row?: HTMLElement) {
     editingRow = row ?? null;
@@ -521,6 +575,8 @@ function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig) {
     usernameInput!.disabled = Boolean(row);
     channelSelect!.value = row ? row.dataset.channelId! : channelSelect!.options[0]?.value ?? '';
     messageInput!.value = row?.dataset.message ?? '';
+    uploads?.fill(row ? readUploads(row) : UPLOADS_OFF);
+    uploads?.show(isYouTube());
     form!.classList.remove('hidden');
     if (!row) usernameInput!.focus();
   }
@@ -545,17 +601,32 @@ function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig) {
     }
 
     confirmBtn.disabled = true;
-    // Hinweis vom Bot (z. B. fehlende Rechte im Kanal) — gespeichert ist trotzdem
-    let warning: string | null | undefined;
+    // Hinweise vom Bot (z. B. fehlende Rechte im Kanal) — gespeichert ist trotzdem. Gleiche nur einmal.
+    const warnings = new Set<string>();
+    const warn = (text: string | null | undefined) => { if (text) warnings.add(text); };
+    // Neue Videos (nur YouTube): eigener Aufruf nach dem Speichern des Kanals
+    const saveUploads = async (row: HTMLElement) => {
+      if (!uploads || row.dataset.platform !== 'youtube') return;
+      const payload = uploads.read();
+      // Neuer Kanal ohne Einstellungen: nichts zu speichern (ohne Eintrag ist alles aus)
+      if (!editingRow && !payload.videos && !payload.shorts && !payload.ping && !payload.channel_id && !payload.message) return;
+      const result = await api.callModuleAction<{ uploads: UploadSettings; warning?: string | null }>('stream_alerts', 'set-uploads', {
+        monitored_channel_id: row.dataset.subRow, ...payload,
+      });
+      showUploads(row, result.uploads, i18n.uploads);
+      warn(result.warning);
+    };
     try {
       if (editingRow) {
-        ({ warning } = await api.callModuleAction<{ warning?: string | null }>('stream_alerts', 'edit', {
+        const { warning } = await api.callModuleAction<{ warning?: string | null }>('stream_alerts', 'edit', {
           monitored_channel_id: editingRow.dataset.subRow, channel_id: channelId, message: message || null,
-        }));
+        });
+        warn(warning);
         editingRow.dataset.channelId = channelId;
         editingRow.dataset.message = message;
         editingRow.querySelector('[data-field="target"]')!.textContent = targetText(channelName, message);
         if (editingRow.dataset.subscriptionId) updateLinkTarget(editingRow.dataset.subscriptionId, channelLabel(channelName, i18n.channelDeleted));
+        await saveUploads(editingRow);
       } else {
         const platform = platformSelect.value;
         const result = await api.callModuleAction<{ monitored_channel_id: number; subscription_id?: number; streamer_name: string; warning?: string | null }>('stream_alerts', 'add', {
@@ -578,10 +649,19 @@ function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig) {
         }
         refreshSubscriptions(config);
         if (platform === 'twitch') void refreshSchedule(api, config);
-        warning = result.warning;
+        warn(result.warning);
+        try {
+          await saveUploads(row);
+        } catch (err) {
+          // Der Kanal ist angelegt — die neuen Videos lassen sich über „Bearbeiten“ nochmal speichern
+          closeForm();
+          warnings.forEach((text) => alert(text));
+          alert(errorMessage(err));
+          return;
+        }
       }
       closeForm();
-      if (warning) alert(warning);
+      warnings.forEach((text) => alert(text));
     } catch (err) {
       alert(errorMessage(err));
     } finally {

@@ -302,6 +302,162 @@ test.describe('Überwachte Kanäle', () => {
   });
 });
 
+test.describe('Neue YouTube-Videos', () => {
+  const uploadsSection = (page: Page) => page.locator('#sub-uploads');
+  const uploadSwitch = (page: Page, key: string) => page.locator(`#uploads-${key}`);
+  const UPLOADS_ON = { videos: true, shorts: false, ping: true, channel_id: CHANNELS[0].id, channel_name: CHANNELS[0].name, message: 'Neues Video!' };
+
+  test('Zeile zeigt eingeschaltete Videos/Shorts und eigenen Channel, sonst nichts', async ({ page }) => {
+    await resetBot(withSubs({ twitch: [TWITCH], youtube: [{ ...YOUTUBE, uploads: { ...UPLOADS_ON, shorts: true } }] }));
+    await page.goto(PAGE);
+    const uploads = subRow(page, 12).locator('[data-field="uploads"]');
+    await expect(uploads).toHaveText(`${t('stream_alerts.uploads_row', { list: `${t('stream_alerts.uploads_videos')} · ${t('stream_alerts.uploads_shorts')}` })} → #${CHANNELS[0].name}`);
+    await expect(subRow(page, 11).locator('[data-field="uploads"]')).toBeHidden();
+
+    // Beides aus: keine Zeile, auch wenn Ping oder Channel gesetzt sind
+    await resetBot(withSubs({ youtube: [{ ...YOUTUBE, uploads: { ...UPLOADS_ON, videos: false } }] }));
+    await page.reload();
+    await expect(subRow(page, 12).locator('[data-field="uploads"]')).toBeHidden();
+  });
+
+  test('bearbeiten: Bereich nur bei YouTube, vorausgefüllt, set-uploads nach edit, Zeile aktualisiert', async ({ page }) => {
+    await resetBot(withSubs({ twitch: [TWITCH], youtube: [{ ...YOUTUBE, uploads: UPLOADS_ON }] }));
+    await page.goto(PAGE);
+
+    await subRow(page, 11).locator('[data-edit-sub]').click();
+    await expect(uploadsSection(page)).toBeHidden();
+    await page.locator('#cancel-sub-btn').click();
+
+    await subRow(page, 12).locator('[data-edit-sub]').click();
+    await expect(uploadsSection(page)).toBeVisible();
+    await expect(uploadSwitch(page, 'videos')).toHaveAttribute('aria-checked', 'true');
+    await expect(uploadSwitch(page, 'shorts')).toHaveAttribute('aria-checked', 'false');
+    await expect(uploadSwitch(page, 'ping')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#uploads-channel')).toHaveValue(CHANNELS[0].id);
+    await expect(page.locator('#uploads-message')).toHaveValue('Neues Video!');
+
+    await uploadSwitch(page, 'shorts').click();
+    await uploadSwitch(page, 'ping').click();
+    await page.locator('#uploads-channel').selectOption(CHANNELS[1].id);
+    await page.locator('#uploads-message').fill('  Schaut rein  ');
+    await page.locator('#confirm-sub-btn').click();
+    expect(await waitForBotCall('stream_alerts/edit')).toMatchObject({ monitored_channel_id: '12' });
+    expect(await waitForBotCall('stream_alerts/set-uploads')).toMatchObject({
+      monitored_channel_id: '12', videos: true, shorts: true, ping: false, channel_id: CHANNELS[1].id, message: 'Schaut rein',
+    });
+    await expect(subForm(page)).toBeHidden();
+    await expect(subRow(page, 12).locator('[data-field="uploads"]')).toContainText(`· ${t('stream_alerts.uploads_shorts')} → #${CHANNELS[1].name}`);
+
+    // Alles aus, Channel „wie die Livestreams“, Nachricht leer: null statt leerem Text, Zeile ausgeblendet
+    await subRow(page, 12).locator('[data-edit-sub]').click();
+    await expect(page.locator('#uploads-message')).toHaveValue('Schaut rein');
+    await uploadSwitch(page, 'videos').click();
+    await uploadSwitch(page, 'shorts').click();
+    await page.locator('#uploads-channel').selectOption('');
+    await page.locator('#uploads-message').fill('');
+    await page.locator('#confirm-sub-btn').click();
+    expect(await waitForBotCall('stream_alerts/set-uploads', 1)).toMatchObject({
+      monitored_channel_id: '12', videos: false, shorts: false, ping: false, channel_id: null, message: null,
+    });
+    await expect(subRow(page, 12).locator('[data-field="uploads"]')).toBeHidden();
+  });
+
+  test('Twitch bearbeiten schickt kein set-uploads', async ({ page }) => {
+    await page.goto(PAGE);
+    await subRow(page, 11).locator('[data-edit-sub]').click();
+    await page.locator('#confirm-sub-btn').click();
+    await waitForBotCall('stream_alerts/edit');
+    await expect(subForm(page)).toBeHidden();
+    expect(await botCalls('stream_alerts/set-uploads')).toHaveLength(0);
+  });
+
+  test('gelöschter Channel für neue Videos: Auswahl steht auf „wie die Livestreams“', async ({ page }) => {
+    await resetBot(withSubs({ youtube: [{ ...YOUTUBE, uploads: { ...UPLOADS_ON, channel_id: '299999999999999999', channel_name: null } }] }));
+    await page.goto(PAGE);
+    await expect(subRow(page, 12).locator('[data-field="uploads"]')).toContainText(`→ ${t('stream_alerts.channel_deleted')}`);
+    await subRow(page, 12).locator('[data-edit-sub]').click();
+    await expect(page.locator('#uploads-channel')).toHaveValue('');
+    await expect(page.locator('#uploads-channel option:checked')).toHaveText(t('stream_alerts.uploads_channel_same'));
+  });
+
+  test('hinzufügen: Bereich erscheint bei YouTube, Einstellungen werden nach add gespeichert', async ({ page }) => {
+    await resetBot(withSubs({ twitch: [TWITCH] }));
+    await page.goto(PAGE);
+    await addSubBtn(page).click();
+    await fillSubForm(page, { platform: 'kick' });
+    await expect(uploadsSection(page)).toBeHidden();
+    await fillSubForm(page, { platform: 'youtube', username: 'TubeNeu', channel: CHANNELS[1].id });
+    await expect(uploadsSection(page)).toBeVisible();
+    await expect(uploadSwitch(page, 'videos')).toHaveAttribute('aria-checked', 'false');
+    await uploadSwitch(page, 'videos').click();
+    await page.locator('#confirm-sub-btn').click();
+    expect(await waitForBotCall('stream_alerts/add')).toMatchObject({ platform: 'youtube', username: 'TubeNeu' });
+    expect(await waitForBotCall('stream_alerts/set-uploads')).toMatchObject({
+      monitored_channel_id: '20', videos: true, shorts: false, ping: false, channel_id: null, message: null,
+    });
+    await expect(subForm(page)).toBeHidden();
+    await expect(subRow(page, 20).locator('[data-field="uploads"]')).toHaveText(
+      t('stream_alerts.uploads_row', { list: t('stream_alerts.uploads_videos') }));
+
+    // Danach bearbeiten: Werte aus der Antwort des Bots
+    await subRow(page, 20).locator('[data-edit-sub]').click();
+    await expect(uploadSwitch(page, 'videos')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('hinzufügen ohne Einstellungen: kein set-uploads, Formular beim nächsten Mal wieder leer', async ({ page }) => {
+    await resetBot(withSubs({ twitch: [TWITCH] }));
+    await page.goto(PAGE);
+    await addSubBtn(page).click();
+    await fillSubForm(page, { platform: 'youtube', username: 'TubeNeu' });
+    await page.locator('#confirm-sub-btn').click();
+    await waitForBotCall('stream_alerts/add');
+    await expect(subForm(page)).toBeHidden();
+    expect(await botCalls('stream_alerts/set-uploads')).toHaveLength(0);
+    await expect(subRow(page, 20).locator('[data-field="uploads"]')).toBeHidden();
+  });
+
+  test('Fehler bei set-uploads: Meldung; beim Bearbeiten bleibt das Formular offen', async ({ page }) => {
+    await resetBot({ ...withSubs({ youtube: [{ ...YOUTUBE, uploads: UPLOADS_ON }] }), 'stream_alerts/set-uploads': { status: 400, error: 'Nachricht zu lang' } });
+    const dialogs = collectDialogs(page);
+    await page.goto(PAGE);
+    await subRow(page, 12).locator('[data-edit-sub]').click();
+    await page.locator('#confirm-sub-btn').click();
+    await expect.poll(() => dialogs.join('\n')).toContain('Nachricht zu lang');
+    await expect(subForm(page)).toBeVisible();
+    // Zeile unverändert
+    await expect(subRow(page, 12).locator('[data-field="uploads"]')).toContainText(`→ #${CHANNELS[0].name}`);
+  });
+
+  test('Fehler bei set-uploads nach dem Hinzufügen: Kanal bleibt angelegt, Meldung', async ({ page }) => {
+    await resetBot({ ...withSubs({ twitch: [TWITCH] }), 'stream_alerts/set-uploads': { status: 400, error: 'Nachricht zu lang' } });
+    const dialogs = collectDialogs(page);
+    await page.goto(PAGE);
+    await addSubBtn(page).click();
+    await fillSubForm(page, { platform: 'youtube', username: 'TubeNeu' });
+    await uploadSwitch(page, 'shorts').click();
+    await page.locator('#confirm-sub-btn').click();
+    await expect.poll(() => dialogs.join('\n')).toContain('Nachricht zu lang');
+    await expect(subRow(page, 20)).toContainText('TubeNeu');
+    await expect(subRow(page, 20).locator('[data-field="uploads"]')).toBeHidden();
+  });
+
+  test('Hinweis vom Bot erscheint einmal, auch wenn edit und set-uploads denselben melden', async ({ page }) => {
+    const warning = '⚠️ Achtung: In #news fehlen mir noch Rechte (Send Messages).';
+    await resetBot({
+      ...withSubs({ youtube: [{ ...YOUTUBE, uploads: UPLOADS_ON }] }),
+      'stream_alerts/edit': { data: { monitored_channel_id: '12', warning } },
+      'stream_alerts/set-uploads': { data: { monitored_channel_id: '12', uploads: UPLOADS_ON, warning } },
+    });
+    const dialogs = collectDialogs(page);
+    await page.goto(PAGE);
+    await subRow(page, 12).locator('[data-edit-sub]').click();
+    await page.locator('#confirm-sub-btn').click();
+    await expect(subForm(page)).toBeHidden();
+    await page.waitForTimeout(300);
+    expect(dialogs).toEqual([warning]);
+  });
+});
+
 test.describe('Verknüpfungen', () => {
   test('erstellen: gleiche Kanäle abgelehnt, Payload, neue Zeile', async ({ page }) => {
     await resetBot({ 'stream_alerts/list-links': { data: { links: [] } } });

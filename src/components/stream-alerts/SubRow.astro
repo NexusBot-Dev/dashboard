@@ -2,6 +2,7 @@
 // Eine Zeile der überwachten Kanäle. Wird für die gespeicherten Kanäle gerendert und — ohne sub — als
 // <template>, aus dem das Skript neue Zeilen klont (src/scripts/pages/stream-alerts.ts).
 import Badge from '../Badge.astro';
+import { uploadsRowText, type UploadSettings, type UploadTexts } from '../../lib/streamUploads';
 
 export interface Subscription {
   monitored_channel_id: number;
@@ -12,6 +13,7 @@ export interface Subscription {
   message: string | null;
   live: boolean;
   active: boolean;
+  uploads?: UploadSettings;   // nur bei YouTube: neue Videos
 }
 
 interface Props {
@@ -23,16 +25,24 @@ interface Props {
 const { sub, platform = '', botOnline } = Astro.props;
 const t = Astro.locals.t;
 const live = sub?.live ?? false;
+const uploadTexts: UploadTexts = {
+  row: t('stream_alerts.uploads_row'),
+  videos: t('stream_alerts.uploads_videos'),
+  shorts: t('stream_alerts.uploads_shorts'),
+  channelDeleted: t('stream_alerts.channel_deleted'),
+};
+const uploadsText = uploadsRowText(sub?.uploads, uploadTexts);
 const target = sub
   ? `→ ${sub.channel_name ? `#${sub.channel_name}` : t('stream_alerts.channel_deleted')}${sub.message ? ` · "${sub.message}"` : ''}`
   : '';
 ---
 
-<div class="flex items-center gap-4 p-3 rounded-lg border border-slate-800" data-sub-row={sub?.monitored_channel_id ?? ''} data-subscription-id={sub?.subscription_id ?? ''} data-platform={platform} data-channel-id={sub?.channel_id ?? ''} data-message={sub?.message ?? ''}>
+<div class="flex items-center gap-4 p-3 rounded-lg border border-slate-800" data-sub-row={sub?.monitored_channel_id ?? ''} data-subscription-id={sub?.subscription_id ?? ''} data-platform={platform} data-channel-id={sub?.channel_id ?? ''} data-message={sub?.message ?? ''} data-uploads={sub?.uploads ? JSON.stringify(sub.uploads) : ''}>
   <span class={`w-2 h-2 rounded-full flex-shrink-0 ${live ? 'bg-primary-500 animate-pulse' : 'bg-slate-600'}`}></span>
   <div class="min-w-0 flex-1">
     <p class="text-sm font-medium text-white truncate" data-field="name">{sub?.streamer_name}</p>
     <p class="text-xs text-slate-400" data-field="target">{target}</p>
+    <p class:list={['text-xs text-slate-400', { hidden: !uploadsText }]} data-field="uploads">{uploadsText}</p>
   </div>
   {sub && !sub.active && <Badge variant="warning">{t('stream_alerts.inactive_limit')}</Badge>}
   <Badge variant={live ? 'success' : 'neutral'}>{live ? t('stream_alerts.live') : t('stream_alerts.offline')}</Badge>

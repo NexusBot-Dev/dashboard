@@ -336,6 +336,7 @@ export const defaultBotData = {
       youtube: [{
         monitored_channel_id: 12, subscription_id: 102, streamer_name: 'TubeStar', channel_id: CHANNELS[1].id,
         channel_name: null, message: null, live: false, active: false,
+        uploads: { videos: false, shorts: false, ping: false, channel_id: null, channel_name: null, message: null },
       }],
       kick: [],
     },
@@ -382,6 +383,17 @@ export const defaultBotData = {
   'stream_alerts/add': (body) => ({ monitored_channel_id: 20, streamer_name: body.username, platform: body.platform }),
   'stream_alerts/edit': (body) => ({ monitored_channel_id: body.monitored_channel_id }),
   'stream_alerts/remove': (body) => ({ monitored_channel_id: body.monitored_channel_id }),
+  // Neue YouTube-Videos: wie der Bot — gespeicherte Einstellungen mit Channel-Namen zurück
+  'stream_alerts/set-uploads': (body) => ({
+    monitored_channel_id: body.monitored_channel_id,
+    uploads: {
+      videos: body.videos, shorts: body.shorts, ping: body.ping,
+      channel_id: body.channel_id || null,
+      channel_name: CHANNELS.find((c) => c.id === body.channel_id)?.name ?? null,
+      message: body.message,
+    },
+    warning: null,
+  }),
   'stream_alerts/set-ping-role': (body) => ({ platform: body.platform, role_id: body.role_id }),
   'stream_alerts/create-link': { id: 8 },
   'stream_alerts/delete-link': (body) => ({ id: body.link_id }),

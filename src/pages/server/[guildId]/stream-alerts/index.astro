@@ -9,6 +9,7 @@ import ScheduleRow from '../../../../components/stream-alerts/ScheduleRow.astro'
 import Tabs from '../../../../components/Tabs.astro';
 import Badge from '../../../../components/Badge.astro';
 import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
+import Switch from '../../../../components/Switch.astro';
 import { callGuildAction } from '../../../../lib/botApi';
 import { PLATFORM_META, channelLabel, subscriptionLabel } from '../../../../lib/streamPlatforms';
 import { SCHEDULE_IMAGE_HEIGHT, SCHEDULE_IMAGE_WIDTH, SCHEDULE_MAX_TEXT_LENGTH, SCHEDULE_TEXT_PLACEHOLDERS, scheduleCanToggle, scheduleLimitNote, type ScheduleOverview, type ScheduleTexts } from '../../../../lib/streamSchedule';
@@ -149,6 +150,12 @@ const i18n = {
   alertDifferentChannels: t('stream_alerts.alert_different_channels'),
   confirmRemoveLink: t('stream_alerts.confirm_remove_link'),
   channelDeleted: t('stream_alerts.channel_deleted'),
+  uploads: {
+    row: t('stream_alerts.uploads_row'),   // enthält "{list}"
+    videos: t('stream_alerts.uploads_videos'),
+    shorts: t('stream_alerts.uploads_shorts'),
+    channelDeleted: t('stream_alerts.channel_deleted'),
+  },
   schedule: scheduleTexts,
   scheduleCustom: scheduleCustomTexts,
 };
@@ -280,6 +287,34 @@ const pageConfig = {
           <div class="mb-4">
             <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.message_label')}</label>
             <input type="text" id="new-sub-message" maxlength="200" placeholder={t('stream_alerts.message_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
+          </div>
+
+          <!-- Nur bei YouTube: neue Videos und Shorts (Bot: Aktion set-uploads) -->
+          <div id="sub-uploads" class="hidden mb-4 p-4 rounded-lg border border-slate-800">
+            <p class="text-sm font-semibold text-white mb-1">{t('stream_alerts.uploads_title')}</p>
+            <p class="text-xs text-slate-400 mb-3">{t('stream_alerts.uploads_desc')}</p>
+            <div class="flex flex-wrap gap-x-6 gap-y-3 mb-3">
+              {(['videos', 'shorts', 'ping'] as const).map((key) => (
+                <label class="inline-flex items-center gap-2 text-sm text-slate-300">
+                  <Switch checked={false} id={`uploads-${key}`} aria-label={t(`stream_alerts.uploads_${key}`)} />
+                  <span>{t(`stream_alerts.uploads_${key}`)}</span>
+                </label>
+              ))}
+            </div>
+            <p class="text-xs text-slate-400 mb-3">{t('stream_alerts.uploads_ping_hint')}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="uploads-channel" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.uploads_channel_label')}</label>
+                <select id="uploads-channel" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                  <option value="">{t('stream_alerts.uploads_channel_same')}</option>
+                  {channels.map((ch) => <option value={ch.id} data-channel-name={ch.name}>#{ch.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label for="uploads-message" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.uploads_message_label')}</label>
+                <input type="text" id="uploads-message" maxlength="200" placeholder={t('stream_alerts.uploads_message_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
+              </div>
+            </div>
           </div>
 
           <div class="flex gap-2">

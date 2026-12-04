@@ -1,0 +1,44 @@
+---
+// Bearbeitung eines Kanals im Tab seiner Plattform: Ziel-Channel und Nachricht (Texteditor mit Emojis),
+// bei YouTube auch „Neue Videos“. Eine pro Tab; das Skript setzt sie unter den Kanal, der bearbeitet
+// wird (setupEditors in src/scripts/pages/stream-alerts.ts). Ids: edit-<platform>-channel|message.
+import MarkdownToolbar from '../MarkdownToolbar.astro';
+import CharCount from './CharCount.astro';
+import UploadsFields from './UploadsFields.astro';
+import type { ServerEmoji } from '../../lib/emoji';
+import { MESSAGE_MAX_LENGTH } from '../../lib/streamPlatforms';
+
+interface Props {
+  platform: string;
+  channels: { id: string; name: string }[];
+  emojis: ServerEmoji[];
+}
+
+const { platform, channels, emojis } = Astro.props;
+const t = Astro.locals.t;
+const FIELD = 'w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
+const id = (field: string) => `edit-${platform}-${field}`;
+---
+
+<div class="hidden p-4 rounded-lg border border-primary-500/40 bg-slate-900/40" data-editor={platform}>
+  <p class="text-sm font-semibold text-white mb-3" data-editor-title></p>
+  <div class="grid grid-cols-1 gap-3 mb-4">
+    <div>
+      <label for={id('channel')} class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.target_channel_label')}</label>
+      <select id={id('channel')} class={FIELD}>
+        {channels.map((ch) => <option value={ch.id} data-channel-name={ch.name}>#{ch.name}</option>)}
+      </select>
+    </div>
+    <div>
+      <label for={id('message')} class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.message_label')}</label>
+      <MarkdownToolbar target={id('message')} emojis={emojis} />
+      <textarea id={id('message')} rows="3" maxlength={MESSAGE_MAX_LENGTH} placeholder={t('stream_alerts.message_placeholder')} class:list={[FIELD, 'resize-y']}></textarea>
+      <CharCount target={id('message')} />
+    </div>
+  </div>
+  {platform === 'youtube' && <UploadsFields prefix="edit-youtube-uploads" channels={channels} emojis={emojis} editor class="mb-4" />}
+  <div class="flex gap-2">
+    <button type="button" data-editor-save class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-50">{t('common.save')}</button>
+    <button type="button" data-editor-cancel class="px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-colors">{t('common.cancel')}</button>
+  </div>
+</div>

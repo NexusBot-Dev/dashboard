@@ -2,7 +2,7 @@
 // Gebündeltes Modul: läuft einmal pro Seitenladen; bei Navigation über den ClientRouter
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
-import { PLATFORM_META, channelLabel, subscriptionLabel } from '../../lib/streamPlatforms';
+import { MESSAGE_MAX_LENGTH, PLATFORM_META, PLATFORM_TABS, channelLabel, subscriptionLabel } from '../../lib/streamPlatforms';
 import {
   SCHEDULE_IMAGE_HEIGHT, SCHEDULE_IMAGE_MAX_BASE64, SCHEDULE_IMAGE_QUALITIES, SCHEDULE_IMAGE_WIDTH, SCHEDULE_MAX_TEXT_LENGTH, renderScheduleText, scheduleCanToggle, scheduleCropRect,
   scheduleCustomEditable, scheduleImageOptions, scheduleImageSelectable, scheduleLimitNote, scheduleRowText,
@@ -10,6 +10,7 @@ import {
 } from '../../lib/streamSchedule';
 import { renderPreview } from '../../lib/discordMarkdown';
 import { UPLOADS_OFF, uploadsRowText, type UploadSettings, type UploadTexts } from '../../lib/streamUploads';
+import { setupEmojiPickers } from '../emoji-picker';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { isSwitchOn, setSwitch } from '../switch';
 import { setupTabs } from '../tabs';
@@ -23,8 +24,9 @@ interface StreamAlertsConfig {
   i18n: ApiMessages & {
     save: string;
     saving: string;
-    subFormAddTitle: string;
-    subFormEditTitle: string;
+    editorTitle: string;      // enthält "{name}"
+    messageTooLong: string;   // enthält "{max}"
+    pingNote: { role: string; none: string };   // role enthält "{role}"
     alertUsernameRequired: string;
     confirmRemoveSub: string;
     alertBothChannels: string;
@@ -75,21 +77,27 @@ function showUploads(row: HTMLElement, uploads: UploadSettings, texts: UploadTex
   el.classList.toggle('hidden', !text);
 }
 
-/** Bereich „Neue Videos“ im Formular (nur YouTube) */
-function uploadsForm() {
-  const section = byId('sub-uploads');
+/** Alle Zeilen eines Kanals: in der Übersicht und im Tab seiner Plattform */
+const rowsOf = (monitoredChannelId: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>(`[data-sub-row="${monitoredChannelId}"]`));
+
+/** Payload für set-uploads */
+type UploadsPayload = Omit<UploadSettings, 'channel_name'>;
+
+/** Bereich „Neue Videos“ (UploadsFields.astro) mit den Ids <prefix>-videos|shorts|ping|channel|message */
+function uploadsForm(prefix: string) {
   const switches = {
-    videos: byId<HTMLButtonElement>('uploads-videos'),
-    shorts: byId<HTMLButtonElement>('uploads-shorts'),
-    ping: byId<HTMLButtonElement>('uploads-ping'),
+    videos: byId<HTMLButtonElement>(`${prefix}-videos`),
+    shorts: byId<HTMLButtonElement>(`${prefix}-shorts`),
+    ping: byId<HTMLButtonElement>(`${prefix}-ping`),
   };
-  const channel = byId<HTMLSelectElement>('uploads-channel');
-  const message = byId<HTMLInputElement>('uploads-message');
-  if (!section || !switches.videos || !switches.shorts || !switches.ping || !channel || !message) return null;
+  const channel = byId<HTMLSelectElement>(`${prefix}-channel`);
+  const message = byId<HTMLInputElement | HTMLTextAreaElement>(`${prefix}-message`);
+  if (!switches.videos || !switches.shorts || !switches.ping || !channel || !message) return null;
   Object.values(switches).forEach((el) => el!.addEventListener('click', () => setSwitch(el!, !isSwitchOn(el!))));
 
   return {
-    show(visible: boolean) { section.classList.toggle('hidden', !visible); },
+    message,
     fill(uploads: UploadSettings) {
       setSwitch(switches.videos!, uploads.videos);
       setSwitch(switches.shorts!, uploads.shorts);
@@ -98,9 +106,9 @@ function uploadsForm() {
       channel.value = uploads.channel_id ?? '';
       if (channel.value !== (uploads.channel_id ?? '')) channel.value = '';
       message.value = uploads.message ?? '';
+      message.dispatchEvent(new Event('input', { bubbles: true }));   // Zeichenzähler
     },
-    /** Payload für set-uploads */
-    read() {
+    read(): UploadsPayload {
       return {
         videos: isSwitchOn(switches.videos!),
         shorts: isSwitchOn(switches.shorts!),
@@ -110,6 +118,45 @@ function uploadsForm() {
       };
     },
   };
+}
+
+/** Zeichenzähler „x/200“ (CharCount.astro). Passt ein Emoji nicht mehr hinein, wird er kurz rot. */
+function setupCharCounts() {
+  document.querySelectorAll<HTMLElement>('[data-char-count]').forEach((counter) => {
+    const field = byId<HTMLInputElement | HTMLTextAreaElement>(counter.dataset.charCount!);
+    if (!field) return;
+    let flash: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      counter.textContent = `${field.value.length}/${field.maxLength}`;
+      counter.classList.toggle('text-red-400', field.value.length > field.maxLength);
+    };
+    field.addEventListener('input', update);
+    field.addEventListener('emoji-picker:too-long', () => {
+      clearTimeout(flash);
+      counter.classList.add('text-red-400');
+      flash = setTimeout(update, 1500);
+    });
+    update();
+  });
+}
+
+/** Text unter der Überschrift eines Plattform-Tabs: welche Rolle erwähnt wird (Stand: gespeichert) */
+function refreshPingNotes(root: HTMLElement, i18n: I18n) {
+  root.querySelectorAll<HTMLElement>('[data-ping-note]').forEach((note) => {
+    // Mit Premium je Plattform eine Auswahl, sonst eine für alle
+    const select = root.querySelector<HTMLSelectElement>(`select[data-ping-role="${note.dataset.pingNote}"]`)
+      ?? root.querySelector<HTMLSelectElement>('select[data-ping-role="all"]');
+    const saved = select?.dataset.initial ?? '';
+    const option = saved ? Array.from(select!.options).find((o) => o.value === saved) : undefined;
+    note.textContent = option ? i18n.pingNote.role.replace('{role}', `@${option.textContent}`) : i18n.pingNote.none;
+  });
+}
+
+/** Nachricht zu lang? Dann Hinweis und false. Der Bot nimmt höchstens MESSAGE_MAX_LENGTH Zeichen. */
+function messagesFit(i18n: I18n, ...messages: (string | null | undefined)[]) {
+  if (messages.every((m) => (m ?? '').length <= MESSAGE_MAX_LENGTH)) return true;
+  alert(i18n.messageTooLong.replace('{max}', String(MESSAGE_MAX_LENGTH)));
+  return false;
 }
 
 function setupPingRoles(root: HTMLElement, api: DashboardApi, i18n: I18n) {
@@ -138,6 +185,7 @@ function setupPingRoles(root: HTMLElement, api: DashboardApi, i18n: I18n) {
     } finally {
       saveBtn.textContent = i18n.save;
       saveBtn.disabled = !isDirty();
+      refreshPingNotes(root, i18n);
     }
   });
 }
@@ -148,8 +196,12 @@ function refreshSubscriptions(config: StreamAlertsConfig) {
   let capacity = 0;
   Object.entries(config.limits).forEach(([platform, limit]) => {
     const count = document.querySelectorAll(`[data-platform-group="${platform}"] [data-sub-row]`).length;
-    const counter = document.querySelector(`[data-count="${platform}"]`);
-    if (counter) counter.textContent = String(count);
+    document.querySelectorAll(`[data-count="${platform}"], [data-tab-count="${platform}"]`)
+      .forEach((counter) => { counter.textContent = String(count); });
+    // Plattform-Tab: Leer-Hinweis mit Hinzufügen-Button (gesperrt, wenn die Plattform voll ist)
+    document.querySelector(`[data-tab-empty="${platform}"]`)?.classList.toggle('hidden', count > 0);
+    const tabAdd = document.querySelector<HTMLButtonElement>(`[data-tab-add="${platform}"]`);
+    if (tabAdd) tabAdd.disabled = !config.botOnline || count >= limit;
     total += count;
     capacity += limit;
   });
@@ -546,119 +598,188 @@ async function refreshSchedule(api: DashboardApi, config: StreamAlertsConfig) {
   }
 }
 
-function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig) {
+/** Neue Videos speichern und in allen Zeilen des Kanals anzeigen. Gibt den Hinweis des Bots zurück. */
+async function saveUploads(api: DashboardApi, i18n: I18n, monitoredChannelId: string, payload: UploadsPayload) {
+  const result = await api.callModuleAction<{ uploads: UploadSettings; warning?: string | null }>('stream_alerts', 'set-uploads', {
+    monitored_channel_id: monitoredChannelId, ...payload,
+  });
+  rowsOf(monitoredChannelId).forEach((row) => showUploads(row, result.uploads, i18n.uploads));
+  return result.warning;
+}
+
+type Editors = Record<string, { open(row: HTMLElement): void; close(): void; editing(): string | null }>;
+
+/** Bearbeitung im Tab der Plattform (ChannelEditor.astro): öffnet sich unter dem Kanal */
+function setupEditors(api: DashboardApi, config: StreamAlertsConfig): Editors {
   const { i18n } = config;
+  const editors: Editors = {};
+  PLATFORM_TABS.forEach((platform) => {
+    const editor = document.querySelector<HTMLElement>(`[data-editor="${platform}"]`);
+    const title = editor?.querySelector<HTMLElement>('[data-editor-title]');
+    const channelSelect = byId<HTMLSelectElement>(`edit-${platform}-channel`);
+    const messageInput = byId<HTMLTextAreaElement>(`edit-${platform}-message`);
+    const saveBtn = editor?.querySelector<HTMLButtonElement>('[data-editor-save]');
+    const cancelBtn = editor?.querySelector<HTMLButtonElement>('[data-editor-cancel]');
+    if (!editor || !title || !channelSelect || !messageInput || !saveBtn || !cancelBtn) return;
+    const uploads = platform === 'youtube' ? uploadsForm('edit-youtube-uploads') : null;
+    let editing: string | null = null;
+
+    const close = () => {
+      editor.classList.add('hidden');
+      editing = null;
+    };
+    const open = (row: HTMLElement) => {
+      editing = row.dataset.subRow!;
+      title.textContent = i18n.editorTitle.replace('{name}', row.querySelector('[data-field="name"]')?.textContent ?? '');
+      channelSelect.value = row.dataset.channelId!;
+      messageInput.value = row.dataset.message ?? '';
+      messageInput.dispatchEvent(new Event('input', { bubbles: true }));   // Zeichenzähler
+      uploads?.fill(readUploads(row));
+      row.after(editor);
+      editor.classList.remove('hidden');
+      editor.scrollIntoView({ block: 'nearest' });
+      messageInput.focus({ preventScroll: true });
+    };
+    cancelBtn.addEventListener('click', close);
+
+    saveBtn.addEventListener('click', async () => {
+      const id = editing;
+      if (!id) return;
+      const channelId = channelSelect.value;
+      const channelName = channelSelect.selectedOptions[0]?.dataset.channelName;
+      const message = messageInput.value.trim();
+      const uploadsPayload = uploads?.read();
+      if (!messagesFit(i18n, message, uploadsPayload?.message)) return;
+
+      saveBtn.disabled = true;
+      // Hinweise vom Bot (z. B. fehlende Rechte im Kanal) — gespeichert ist trotzdem. Gleiche nur einmal.
+      const warnings = new Set<string>();
+      const warn = (text: string | null | undefined) => { if (text) warnings.add(text); };
+      try {
+        const { warning } = await api.callModuleAction<{ warning?: string | null }>('stream_alerts', 'edit', {
+          monitored_channel_id: id, channel_id: channelId, message: message || null,
+        });
+        warn(warning);
+        rowsOf(id).forEach((row) => {
+          row.dataset.channelId = channelId;
+          row.dataset.message = message;
+          row.querySelector('[data-field="target"]')!.textContent = targetText(channelName, message);
+        });
+        const subscriptionId = rowsOf(id)[0]?.dataset.subscriptionId;
+        if (subscriptionId) updateLinkTarget(subscriptionId, channelLabel(channelName, i18n.channelDeleted));
+        if (uploadsPayload) warn(await saveUploads(api, i18n, id, uploadsPayload));
+        close();
+        warnings.forEach((text) => alert(text));
+      } catch (err) {
+        alert(errorMessage(err));
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+    editors[platform] = { open, close, editing: () => editing };
+  });
+  return editors;
+}
+
+function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig, editors: Editors) {
+  const { i18n } = config;
+  const root = byId('stream-alerts-page');
   const addBtn = byId<HTMLButtonElement>('add-sub-btn');
   const list = byId('subs-list');
   const form = byId('sub-form');
-  const formTitle = byId('sub-form-title');
   const platformSelect = byId<HTMLSelectElement>('new-sub-platform');
   const usernameInput = byId<HTMLInputElement>('new-sub-username');
   const channelSelect = byId<HTMLSelectElement>('new-sub-channel');
   const messageInput = byId<HTMLInputElement>('new-sub-message');
   const confirmBtn = byId<HTMLButtonElement>('confirm-sub-btn');
   const cancelBtn = byId<HTMLButtonElement>('cancel-sub-btn');
-  if (!addBtn || !list || !form || !formTitle || !platformSelect || !usernameInput || !channelSelect
+  if (!root || !addBtn || !list || !form || !platformSelect || !usernameInput || !channelSelect
     || !messageInput || !confirmBtn || !cancelBtn) return;
 
-  let editingRow: HTMLElement | null = null;
-  const uploads = uploadsForm();
-  const isYouTube = () => platformSelect!.value === 'youtube';
-  platformSelect.addEventListener('change', () => uploads?.show(isYouTube()));
+  const uploadsSection = byId('sub-uploads');
+  const uploads = uploadsForm('uploads');
+  const showUploadsSection = () => uploadsSection?.classList.toggle('hidden', platformSelect.value !== 'youtube');
+  platformSelect.addEventListener('change', showUploadsSection);
 
-  function openForm(row?: HTMLElement) {
-    editingRow = row ?? null;
-    formTitle!.textContent = row ? i18n.subFormEditTitle : i18n.subFormAddTitle;
-    if (row) platformSelect!.value = row.dataset.platform!;
-    platformSelect!.disabled = Boolean(row);
-    usernameInput!.value = row?.querySelector('[data-field="name"]')?.textContent ?? '';
-    usernameInput!.disabled = Boolean(row);
-    channelSelect!.value = row ? row.dataset.channelId! : channelSelect!.options[0]?.value ?? '';
-    messageInput!.value = row?.dataset.message ?? '';
-    uploads?.fill(row ? readUploads(row) : UPLOADS_OFF);
-    uploads?.show(isYouTube());
+  /** Formular „Hinzufügen“ in der Übersicht, optional mit vorgewählter Plattform */
+  function openForm(platform?: string) {
+    if (platform) platformSelect!.value = platform;
+    usernameInput!.value = '';
+    channelSelect!.value = channelSelect!.options[0]?.value ?? '';
+    messageInput!.value = '';
+    uploads?.fill(UPLOADS_OFF);
+    showUploadsSection();
     form!.classList.remove('hidden');
-    if (!row) usernameInput!.focus();
+    usernameInput!.focus();
   }
-
-  function closeForm() {
-    form!.classList.add('hidden');
-    platformSelect!.disabled = false;
-    usernameInput!.disabled = false;
-  }
+  const closeForm = () => form!.classList.add('hidden');
 
   addBtn.addEventListener('click', () => openForm());
   cancelBtn.addEventListener('click', closeForm);
+
+  // Leerer Plattform-Tab: „Hinzufügen“ führt zum Formular in der Übersicht
+  root.querySelectorAll<HTMLButtonElement>('[data-tab-add]').forEach((btn) => btn.addEventListener('click', () => {
+    byId('tab-alerts')?.click();
+    openForm(btn.dataset.tabAdd);
+    form!.scrollIntoView({ block: 'nearest' });
+  }));
+  root.querySelectorAll<HTMLButtonElement>('[data-goto-overview]').forEach((btn) => btn.addEventListener('click', () => {
+    byId('tab-alerts')?.click();
+  }));
 
   confirmBtn.addEventListener('click', async () => {
     const channelId = channelSelect.value;
     const channelName = channelSelect.selectedOptions[0]?.dataset.channelName;
     const message = messageInput.value.trim();
+    const platform = platformSelect.value;
 
-    if (!editingRow && !usernameInput.value.trim()) {
+    if (!usernameInput.value.trim()) {
       alert(i18n.alertUsernameRequired);
       return;
     }
+    // Neue Videos (nur YouTube): eigener Aufruf nach dem Anlegen — ohne Einstellungen nicht nötig (ohne Eintrag ist alles aus)
+    const uploadsPayload = platform === 'youtube' ? uploads?.read() : undefined;
+    const withUploads = uploadsPayload && Object.values(uploadsPayload).some(Boolean);
+    if (!messagesFit(i18n, message, uploadsPayload?.message)) return;
 
     confirmBtn.disabled = true;
-    // Hinweise vom Bot (z. B. fehlende Rechte im Kanal) — gespeichert ist trotzdem. Gleiche nur einmal.
     const warnings = new Set<string>();
     const warn = (text: string | null | undefined) => { if (text) warnings.add(text); };
-    // Neue Videos (nur YouTube): eigener Aufruf nach dem Speichern des Kanals
-    const saveUploads = async (row: HTMLElement) => {
-      if (!uploads || row.dataset.platform !== 'youtube') return;
-      const payload = uploads.read();
-      // Neuer Kanal ohne Einstellungen: nichts zu speichern (ohne Eintrag ist alles aus)
-      if (!editingRow && !payload.videos && !payload.shorts && !payload.ping && !payload.channel_id && !payload.message) return;
-      const result = await api.callModuleAction<{ uploads: UploadSettings; warning?: string | null }>('stream_alerts', 'set-uploads', {
-        monitored_channel_id: row.dataset.subRow, ...payload,
-      });
-      showUploads(row, result.uploads, i18n.uploads);
-      warn(result.warning);
-    };
     try {
-      if (editingRow) {
-        const { warning } = await api.callModuleAction<{ warning?: string | null }>('stream_alerts', 'edit', {
-          monitored_channel_id: editingRow.dataset.subRow, channel_id: channelId, message: message || null,
-        });
-        warn(warning);
-        editingRow.dataset.channelId = channelId;
-        editingRow.dataset.message = message;
-        editingRow.querySelector('[data-field="target"]')!.textContent = targetText(channelName, message);
-        if (editingRow.dataset.subscriptionId) updateLinkTarget(editingRow.dataset.subscriptionId, channelLabel(channelName, i18n.channelDeleted));
-        await saveUploads(editingRow);
-      } else {
-        const platform = platformSelect.value;
-        const result = await api.callModuleAction<{ monitored_channel_id: number; subscription_id?: number; streamer_name: string; warning?: string | null }>('stream_alerts', 'add', {
-          platform, username: usernameInput.value.trim(), channel_id: channelId, message: message || null,
-        });
+      const result = await api.callModuleAction<{ monitored_channel_id: number; subscription_id?: number; streamer_name: string; warning?: string | null }>('stream_alerts', 'add', {
+        platform, username: usernameInput.value.trim(), channel_id: channelId, message: message || null,
+      });
 
+      // Zeile in der Übersicht und im Tab der Plattform
+      const id = String(result.monitored_channel_id);
+      [list.querySelector(`[data-platform-group="${platform}"]`), document.querySelector(`[data-tab-group="${platform}"]`)].forEach((group) => {
+        if (!group) return;
         const row = cloneTemplate('sub-row-template');
-        row.dataset.subRow = String(result.monitored_channel_id);
+        row.dataset.subRow = id;
         row.dataset.subscriptionId = result.subscription_id ? String(result.subscription_id) : '';
         row.dataset.platform = platform;
         row.dataset.channelId = channelId;
         row.dataset.message = message;
         row.querySelector('[data-field="name"]')!.textContent = result.streamer_name;
         row.querySelector('[data-field="target"]')!.textContent = targetText(channelName, message);
-        list.querySelector(`[data-platform-group="${platform}"]`)!.appendChild(row);
-        list.querySelector<HTMLElement>(`[data-platform-section="${platform}"]`)!.style.display = '';
-        // Ältere Bot-Versionen liefern keine Abo-ID — dann ist der Kanal erst nach dem Neuladen verknüpfbar
-        if (result.subscription_id) {
-          addLinkOption(String(result.subscription_id), platform, result.streamer_name, channelLabel(channelName, i18n.channelDeleted));
-        }
-        refreshSubscriptions(config);
-        if (platform === 'twitch') void refreshSchedule(api, config);
-        warn(result.warning);
-        try {
-          await saveUploads(row);
-        } catch (err) {
-          // Der Kanal ist angelegt — die neuen Videos lassen sich über „Bearbeiten“ nochmal speichern
-          closeForm();
-          warnings.forEach((text) => alert(text));
-          alert(errorMessage(err));
-          return;
-        }
+        group.appendChild(row);
+      });
+      list.querySelector<HTMLElement>(`[data-platform-section="${platform}"]`)!.style.display = '';
+      // Ältere Bot-Versionen liefern keine Abo-ID — dann ist der Kanal erst nach dem Neuladen verknüpfbar
+      if (result.subscription_id) {
+        addLinkOption(String(result.subscription_id), platform, result.streamer_name, channelLabel(channelName, i18n.channelDeleted));
+      }
+      refreshSubscriptions(config);
+      if (platform === 'twitch') void refreshSchedule(api, config);
+      warn(result.warning);
+      try {
+        if (withUploads) warn(await saveUploads(api, i18n, id, uploadsPayload));
+      } catch (err) {
+        // Der Kanal ist angelegt — die neuen Videos lassen sich im YouTube-Tab nochmal speichern
+        closeForm();
+        warnings.forEach((text) => alert(text));
+        alert(errorMessage(err));
+        return;
       }
       closeForm();
       warnings.forEach((text) => alert(text));
@@ -669,26 +790,33 @@ function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig) {
     }
   });
 
-  // Ein Klick-Handler für alle Zeilen — auch für neu angelegte
-  list.addEventListener('click', async (event) => {
+  // Ein Klick-Handler für alle Zeilen (Übersicht und Plattform-Tabs) — auch für neu angelegte
+  root.addEventListener('click', async (event) => {
     const target = event.target as HTMLElement;
     const row = target.closest<HTMLElement>('[data-sub-row]');
     if (!row) return;
+    const id = row.dataset.subRow!;
+    const platform = row.dataset.platform!;
 
     if (target.closest('[data-edit-sub]')) {
-      openForm(row);
+      // Bearbeitet wird im Tab der Plattform — aus der Übersicht dorthin wechseln
+      const tabRow = document.querySelector<HTMLElement>(`[data-tab-group="${platform}"] [data-sub-row="${id}"]`);
+      if (!tabRow || !editors[platform]) return;
+      if (!row.closest('[data-tab-group]')) byId(`tab-${platform}`)?.click();
+      editors[platform].open(tabRow);
       return;
     }
     if (target.closest('[data-remove-sub]')) {
       if (!confirm(i18n.confirmRemoveSub)) return;
       try {
-        await api.callModuleAction('stream_alerts', 'remove', { monitored_channel_id: row.dataset.subRow });
-        const section = row.closest<HTMLElement>('[data-platform-section]');
-        row.remove();
+        await api.callModuleAction('stream_alerts', 'remove', { monitored_channel_id: id });
+        if (editors[platform]?.editing() === id) editors[platform].close();
+        const section = list.querySelector<HTMLElement>(`[data-platform-section="${platform}"]`);
+        rowsOf(id).forEach((r) => r.remove());
         if (section && !section.querySelector('[data-sub-row]')) section.style.display = 'none';
         if (row.dataset.subscriptionId) forgetSubscription(row.dataset.subscriptionId);
         refreshSubscriptions(config);
-        if (row.dataset.platform === 'twitch') void refreshSchedule(api, config);
+        if (platform === 'twitch') void refreshSchedule(api, config);
       } catch (err) {
         alert(errorMessage(err));
       }
@@ -779,11 +907,13 @@ function setupStreamAlertsPage() {
 
   setupTabs(root);
   setupPingRoles(root, api, i18n);
-  setupSubscriptions(api, config);
+  setupSubscriptions(api, config, setupEditors(api, config));
   setupLinks(api, i18n);
   setupSchedule(api, config);
   setupScheduleCustom(api, config);
   setupMarkdownToolbars();
+  setupEmojiPickers();
+  setupCharCounts();
 }
 
 document.addEventListener('astro:page-load', setupStreamAlertsPage);

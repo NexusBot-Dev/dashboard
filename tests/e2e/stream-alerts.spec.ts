@@ -15,7 +15,11 @@ const [YOUTUBE] = list.subscriptions.youtube;
 const withList = (values: Record<string, unknown>) => ({ 'stream_alerts/list': { data: { ...list, ...values } } });
 const withSubs = (subs: Record<string, object[]>) => withList({ subscriptions: { twitch: [], youtube: [], kick: [], ...subs } });
 
-const subRow = (page: Page, id: number | string) => page.locator(`[data-sub-row="${id}"]`);
+// Jeder Kanal steht zweimal auf der Seite: in der Übersicht und im Tab seiner Plattform
+const subRow = (page: Page, id: number | string) => page.locator(`#subs-list [data-sub-row="${id}"]`);
+const tabRow = (page: Page, id: number | string) => page.locator(`[data-tab-group] [data-sub-row="${id}"]`);
+const editor = (page: Page, platform: string) => page.locator(`[data-editor="${platform}"]`);
+const editField = (page: Page, platform: string, field: string) => page.locator(`#edit-${platform}-${field}`);
 const platformSection = (page: Page, platform: string) => page.locator(`[data-platform-section="${platform}"]`);
 const addSubBtn = (page: Page) => page.locator('#add-sub-btn');
 const subForm = (page: Page) => page.locator('#sub-form');
@@ -32,6 +36,17 @@ async function fillSubForm(page: Page, values: { platform?: string; username?: s
   if (values.username !== undefined) await page.locator('#new-sub-username').fill(values.username);
   if (values.channel !== undefined) await page.locator('#new-sub-channel').selectOption(values.channel);
   if (values.message !== undefined) await page.locator('#new-sub-message').fill(values.message);
+}
+
+/** „Bearbeiten“ in der Übersicht: wechselt in den Tab der Plattform, die Bearbeitung ist offen */
+async function openEditor(page: Page, id: number, platform: string) {
+  await subRow(page, id).locator('[data-edit-sub]').click();
+  await expect(editor(page, platform)).toBeVisible();
+}
+
+async function saveEditor(page: Page, platform: string) {
+  await editor(page, platform).locator('[data-editor-save]').click();
+  await expect(editor(page, platform)).toBeHidden();
 }
 
 async function addKick(page: Page, extra: Record<string, string> = {}) {
@@ -209,9 +224,9 @@ test.describe('Überwachte Kanäle', () => {
     await expect.poll(() => dialogs).toEqual([warning]);
     await expect(subRow(page, 20)).toContainText('kickstar');
 
-    await subRow(page, 11).locator('[data-edit-sub]').click();
-    await fillSubForm(page, { channel: CHANNELS[1].id });
-    await page.locator('#confirm-sub-btn').click();
+    await openEditor(page, 11, 'twitch');
+    await editField(page, 'twitch', 'channel').selectOption(CHANNELS[1].id);
+    await saveEditor(page, 'twitch');
     await expect.poll(() => dialogs).toEqual([warning, warning]);
     await expect(subRow(page, 11)).toContainText(`→ #${CHANNELS[1].name}`);
   });
@@ -224,34 +239,111 @@ test.describe('Überwachte Kanäle', () => {
     expect(dialogs).toEqual([]);
   });
 
-  test('bearbeiten: Plattform und Name gesperrt, Payload, Zeile aktualisiert', async ({ page }) => {
+  test('bearbeiten: wechselt in den Tab der Plattform, vorausgefüllt, Payload, beide Zeilen aktualisiert', async ({ page }) => {
     await page.goto(PAGE);
-    await subRow(page, 11).locator('[data-edit-sub]').click();
-    await expect(page.locator('#sub-form-title')).toHaveText(t('stream_alerts.sub_form_edit_title'));
-    await expect(page.locator('#new-sub-platform')).toHaveValue('twitch');
-    await expect(page.locator('#new-sub-platform')).toBeDisabled();
-    await expect(page.locator('#new-sub-username')).toHaveValue('TwitchStar');
-    await expect(page.locator('#new-sub-username')).toBeDisabled();
-    await expect(page.locator('#new-sub-channel')).toHaveValue(CHANNELS[0].id);
-    await expect(page.locator('#new-sub-message')).toHaveValue('Er ist live!');
+    await openEditor(page, 11, 'twitch');
+    await expect(page.locator('#tab-panel-twitch')).toBeVisible();
+    await expect(page.locator('#tab-panel-alerts')).toBeHidden();
+    await expect(page).toHaveURL(/#twitch$/);
+    // Die Bearbeitung steht direkt unter dem Kanal
+    await expect(tabRow(page, 11).locator('xpath=following-sibling::*[1]')).toHaveAttribute('data-editor', 'twitch');
+    await expect(editor(page, 'twitch').locator('[data-editor-title]')).toHaveText(t('stream_alerts.editor_title', { name: 'TwitchStar' }));
+    await expect(editField(page, 'twitch', 'channel')).toHaveValue(CHANNELS[0].id);
+    await expect(editField(page, 'twitch', 'message')).toHaveValue('Er ist live!');
+    await expect(editor(page, 'twitch').locator('[data-char-count]')).toHaveText('12/200');
 
-    await fillSubForm(page, { channel: CHANNELS[1].id, message: 'Neu' });
-    await page.locator('#confirm-sub-btn').click();
-    expect(await waitForBotCall('stream_alerts/edit')).toMatchObject({ monitored_channel_id: '11', channel_id: CHANNELS[1].id, message: 'Neu' });
-    await expect(subForm(page)).toBeHidden();
-    await expect(subRow(page, 11)).toContainText(`→ #${CHANNELS[1].name} · "Neu"`);
+    await editField(page, 'twitch', 'channel').selectOption(CHANNELS[1].id);
+    await editField(page, 'twitch', 'message').fill(' Neu\nZweite Zeile ');
+    await saveEditor(page, 'twitch');
+    expect(await waitForBotCall('stream_alerts/edit')).toMatchObject({ monitored_channel_id: '11', channel_id: CHANNELS[1].id, message: 'Neu\nZweite Zeile' });
+    await expect(tabRow(page, 11)).toContainText(`→ #${CHANNELS[1].name} · "Neu`);
+    await expect(subRow(page, 11)).toContainText(`→ #${CHANNELS[1].name} · "Neu`);
 
-    // Nachricht leeren schickt null
-    await subRow(page, 11).locator('[data-edit-sub]').click();
-    await expect(page.locator('#new-sub-message')).toHaveValue('Neu');
-    await fillSubForm(page, { message: '' });
-    await page.locator('#confirm-sub-btn').click();
+    // Nachricht leeren schickt null; im Tab selbst bearbeiten
+    await tabRow(page, 11).locator('[data-edit-sub]').click();
+    await expect(editField(page, 'twitch', 'message')).toHaveValue('Neu\nZweite Zeile');
+    await editField(page, 'twitch', 'message').fill('');
+    await saveEditor(page, 'twitch');
     expect((await waitForBotCall('stream_alerts/edit', 1)).message).toBeNull();
+    await expect(subRow(page, 11)).not.toContainText('"');
+  });
 
-    // Danach ist das Formular wieder im Hinzufügen-Modus
-    await addSubBtn(page).click();
-    await expect(page.locator('#new-sub-username')).toBeEnabled();
-    await expect(page.locator('#new-sub-username')).toHaveValue('');
+  test('bearbeiten abbrechen: nichts wird gesendet, Zeile bleibt', async ({ page }) => {
+    await page.goto(PAGE);
+    await openEditor(page, 11, 'twitch');
+    await editField(page, 'twitch', 'message').fill('Verworfen');
+    await editor(page, 'twitch').locator('[data-editor-cancel]').click();
+    await expect(editor(page, 'twitch')).toBeHidden();
+    await page.waitForTimeout(200);
+    expect(await botCalls('stream_alerts/edit')).toHaveLength(0);
+    await expect(tabRow(page, 11)).toContainText('"Er ist live!"');
+
+    // Erneut öffnen: wieder der gespeicherte Text
+    await tabRow(page, 11).locator('[data-edit-sub]').click();
+    await expect(editField(page, 'twitch', 'message')).toHaveValue('Er ist live!');
+  });
+
+  test('Fehler des Bots beim Bearbeiten: Meldung, Bearbeitung bleibt offen, Zeile unverändert', async ({ page }) => {
+    await resetBot({ 'stream_alerts/edit': { status: 400, error: 'Kanal nicht gefunden' } });
+    const dialogs = collectDialogs(page);
+    await page.goto(PAGE);
+    await openEditor(page, 11, 'twitch');
+    await editField(page, 'twitch', 'message').fill('Neu');
+    await editor(page, 'twitch').locator('[data-editor-save]').click();
+    await expect.poll(() => dialogs.join('\n')).toContain('Kanal nicht gefunden');
+    await expect(editor(page, 'twitch')).toBeVisible();
+    await expect(tabRow(page, 11)).toContainText('"Er ist live!"');
+  });
+
+  test('Plattform-Tab: eigene Kanäle, Zähler, leerer Tab führt zum Hinzufügen mit der Plattform', async ({ page }) => {
+    await page.goto(`${PAGE}#kick`);
+    await expect(page.locator('#tab-panel-kick')).toBeVisible();
+    await expect(page.locator('[data-tab-count="kick"]')).toHaveText('0');
+    const empty = page.locator('[data-tab-empty="kick"]');
+    await expect(empty).toContainText(t('stream_alerts.platform_no_subs', { platform: 'Kick' }));
+    await empty.locator('[data-tab-add]').click();
+    await expect(page.locator('#tab-panel-alerts')).toBeVisible();
+    await expect(subForm(page)).toBeVisible();
+    await expect(page.locator('#new-sub-platform')).toHaveValue('kick');
+    await fillSubForm(page, { username: 'kickstar' });
+    await page.locator('#confirm-sub-btn').click();
+    await expect(subForm(page)).toBeHidden();
+
+    // Neuer Kanal steht auch im Tab, Leer-Hinweis weg, Zähler oben
+    await page.locator('#tab-kick').click();
+    await expect(tabRow(page, 20)).toContainText('kickstar');
+    await expect(empty).toBeHidden();
+    await expect(page.locator('[data-tab-count="kick"]')).toHaveText('1');
+    // Kick ist ohne Premium jetzt voll
+    await expect(empty.locator('[data-tab-add]')).toBeDisabled();
+
+    // Twitch-Tab zeigt nur Twitch
+    await page.locator('#tab-twitch').click();
+    await expect(page.locator('#tab-panel-twitch [data-sub-row]')).toHaveCount(1);
+    await expect(tabRow(page, 11)).toBeVisible();
+  });
+
+  test('Plattform-Tab: Hinweis auf die Ping-Rolle, nach dem Speichern aktuell', async ({ page }) => {
+    await resetBot(withList({ ping_roles: { all: ROLES[0].id, twitch: null, youtube: null, kick: null } }));
+    await page.goto(`${PAGE}#youtube`);
+    const note = page.locator('[data-ping-note="youtube"]');
+    await expect(note).toHaveText(t('stream_alerts.ping_note', { role: `@${ROLES[0].name}` }));
+    await page.locator('#tab-panel-youtube [data-goto-overview]').click();
+    await expect(page.locator('#tab-panel-alerts')).toBeVisible();
+    await page.locator('[data-ping-role="all"]').selectOption(ROLES[1].id);
+    await savePingBtn(page).click();
+    await waitForBotCall('stream_alerts/set-ping-role');
+    await expect(note).toHaveText(t('stream_alerts.ping_note', { role: `@${ROLES[1].name}` }));
+    await page.locator('[data-ping-role="all"]').selectOption('');
+    await savePingBtn(page).click();
+    await waitForBotCall('stream_alerts/set-ping-role', 1);
+    await expect(note).toHaveText(t('stream_alerts.ping_note_none'));
+
+    // Mit Premium je Plattform: der Hinweis zeigt die Rolle der Plattform
+    await resetBot(withList({ premium_active: true, ping_roles: { all: null, twitch: null, youtube: ROLES[1].id, kick: null } }));
+    await page.reload();
+    await expect(note).toHaveText(t('stream_alerts.ping_note', { role: `@${ROLES[1].name}` }));
+    await expect(page.locator('[data-ping-note="twitch"]')).toHaveText(t('stream_alerts.ping_note_none'));
   });
 
   test('entfernen: Rückfrage, Payload, leere Plattform wird ausgeblendet', async ({ page }) => {
@@ -278,15 +370,18 @@ test.describe('Überwachte Kanäle', () => {
     collectDialogs(page);
     await page.goto(PAGE);
     await addKick(page, { message: 'Hi' });
-    await subRow(page, 20).locator('[data-edit-sub]').click();
-    await expect(page.locator('#new-sub-platform')).toHaveValue('kick');
-    await expect(page.locator('#new-sub-username')).toHaveValue('kickstar');
-    await expect(page.locator('#new-sub-message')).toHaveValue('Hi');
-    await page.locator('#cancel-sub-btn').click();
+    await openEditor(page, 20, 'kick');
+    await expect(tabRow(page, 20).locator('xpath=following-sibling::*[1]')).toHaveAttribute('data-editor', 'kick');
+    await expect(editor(page, 'kick').locator('[data-editor-title]')).toHaveText(t('stream_alerts.editor_title', { name: 'kickstar' }));
+    await expect(editField(page, 'kick', 'message')).toHaveValue('Hi');
 
-    await subRow(page, 20).locator('[data-remove-sub]').click();
+    // Entfernen im Tab: Bearbeitung zu, Zeile in Tab und Übersicht weg
+    await tabRow(page, 20).locator('[data-remove-sub]').click();
     expect((await waitForBotCall('stream_alerts/remove')).monitored_channel_id).toBe('20');
+    await expect(tabRow(page, 20)).toHaveCount(0);
     await expect(subRow(page, 20)).toHaveCount(0);
+    await expect(editor(page, 'kick')).toBeHidden();
+    await expect(page.locator('[data-tab-empty="kick"]')).toBeVisible();
   });
 
   test('Fehler des Bots: Meldung, Formular bleibt offen', async ({ page }) => {
@@ -305,6 +400,8 @@ test.describe('Überwachte Kanäle', () => {
 test.describe('Neue YouTube-Videos', () => {
   const uploadsSection = (page: Page) => page.locator('#sub-uploads');
   const uploadSwitch = (page: Page, key: string) => page.locator(`#uploads-${key}`);
+  // In der Bearbeitung im YouTube-Tab
+  const editUpload = (page: Page, key: string) => page.locator(`#edit-youtube-uploads-${key}`);
   const UPLOADS_ON = { videos: true, shorts: false, ping: true, channel_id: CHANNELS[0].id, channel_name: CHANNELS[0].name, message: 'Neues Video!' };
 
   test('Zeile zeigt eingeschaltete Videos/Shorts und eigenen Channel, sonst nichts', async ({ page }) => {
@@ -320,54 +417,55 @@ test.describe('Neue YouTube-Videos', () => {
     await expect(subRow(page, 12).locator('[data-field="uploads"]')).toBeHidden();
   });
 
-  test('bearbeiten: Bereich nur bei YouTube, vorausgefüllt, set-uploads nach edit, Zeile aktualisiert', async ({ page }) => {
+  test('bearbeiten: Bereich nur im YouTube-Tab, vorausgefüllt, set-uploads nach edit, Zeilen aktualisiert', async ({ page }) => {
     await resetBot(withSubs({ twitch: [TWITCH], youtube: [{ ...YOUTUBE, uploads: UPLOADS_ON }] }));
     await page.goto(PAGE);
 
-    await subRow(page, 11).locator('[data-edit-sub]').click();
-    await expect(uploadsSection(page)).toBeHidden();
-    await page.locator('#cancel-sub-btn').click();
+    await openEditor(page, 11, 'twitch');
+    await expect(editor(page, 'twitch').locator('[id^="edit-youtube-uploads"]')).toHaveCount(0);
+    await editor(page, 'twitch').locator('[data-editor-cancel]').click();
 
-    await subRow(page, 12).locator('[data-edit-sub]').click();
-    await expect(uploadsSection(page)).toBeVisible();
-    await expect(uploadSwitch(page, 'videos')).toHaveAttribute('aria-checked', 'true');
-    await expect(uploadSwitch(page, 'shorts')).toHaveAttribute('aria-checked', 'false');
-    await expect(uploadSwitch(page, 'ping')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('#uploads-channel')).toHaveValue(CHANNELS[0].id);
-    await expect(page.locator('#uploads-message')).toHaveValue('Neues Video!');
+    await page.locator('#tab-alerts').click();
+    await openEditor(page, 12, 'youtube');
+    await expect(editUpload(page, 'videos')).toHaveAttribute('aria-checked', 'true');
+    await expect(editUpload(page, 'shorts')).toHaveAttribute('aria-checked', 'false');
+    await expect(editUpload(page, 'ping')).toHaveAttribute('aria-checked', 'true');
+    await expect(editUpload(page, 'channel')).toHaveValue(CHANNELS[0].id);
+    await expect(editUpload(page, 'message')).toHaveValue('Neues Video!');
 
-    await uploadSwitch(page, 'shorts').click();
-    await uploadSwitch(page, 'ping').click();
-    await page.locator('#uploads-channel').selectOption(CHANNELS[1].id);
-    await page.locator('#uploads-message').fill('  Schaut rein  ');
-    await page.locator('#confirm-sub-btn').click();
+    await editUpload(page, 'shorts').click();
+    await editUpload(page, 'ping').click();
+    await editUpload(page, 'channel').selectOption(CHANNELS[1].id);
+    await editUpload(page, 'message').fill('  Schaut rein  ');
+    await saveEditor(page, 'youtube');
     expect(await waitForBotCall('stream_alerts/edit')).toMatchObject({ monitored_channel_id: '12' });
     expect(await waitForBotCall('stream_alerts/set-uploads')).toMatchObject({
       monitored_channel_id: '12', videos: true, shorts: true, ping: false, channel_id: CHANNELS[1].id, message: 'Schaut rein',
     });
-    await expect(subForm(page)).toBeHidden();
-    await expect(subRow(page, 12).locator('[data-field="uploads"]')).toContainText(`· ${t('stream_alerts.uploads_shorts')} → #${CHANNELS[1].name}`);
+    for (const row of [tabRow(page, 12), subRow(page, 12)]) {
+      await expect(row.locator('[data-field="uploads"]')).toContainText(`· ${t('stream_alerts.uploads_shorts')} → #${CHANNELS[1].name}`);
+    }
 
     // Alles aus, Channel „wie die Livestreams“, Nachricht leer: null statt leerem Text, Zeile ausgeblendet
-    await subRow(page, 12).locator('[data-edit-sub]').click();
-    await expect(page.locator('#uploads-message')).toHaveValue('Schaut rein');
-    await uploadSwitch(page, 'videos').click();
-    await uploadSwitch(page, 'shorts').click();
-    await page.locator('#uploads-channel').selectOption('');
-    await page.locator('#uploads-message').fill('');
-    await page.locator('#confirm-sub-btn').click();
+    await tabRow(page, 12).locator('[data-edit-sub]').click();
+    await expect(editUpload(page, 'message')).toHaveValue('Schaut rein');
+    await editUpload(page, 'videos').click();
+    await editUpload(page, 'shorts').click();
+    await editUpload(page, 'channel').selectOption('');
+    await editUpload(page, 'message').fill('');
+    await saveEditor(page, 'youtube');
     expect(await waitForBotCall('stream_alerts/set-uploads', 1)).toMatchObject({
       monitored_channel_id: '12', videos: false, shorts: false, ping: false, channel_id: null, message: null,
     });
+    await expect(tabRow(page, 12).locator('[data-field="uploads"]')).toBeHidden();
     await expect(subRow(page, 12).locator('[data-field="uploads"]')).toBeHidden();
   });
 
   test('Twitch bearbeiten schickt kein set-uploads', async ({ page }) => {
     await page.goto(PAGE);
-    await subRow(page, 11).locator('[data-edit-sub]').click();
-    await page.locator('#confirm-sub-btn').click();
+    await openEditor(page, 11, 'twitch');
+    await saveEditor(page, 'twitch');
     await waitForBotCall('stream_alerts/edit');
-    await expect(subForm(page)).toBeHidden();
     expect(await botCalls('stream_alerts/set-uploads')).toHaveLength(0);
   });
 
@@ -375,9 +473,9 @@ test.describe('Neue YouTube-Videos', () => {
     await resetBot(withSubs({ youtube: [{ ...YOUTUBE, uploads: { ...UPLOADS_ON, channel_id: '299999999999999999', channel_name: null } }] }));
     await page.goto(PAGE);
     await expect(subRow(page, 12).locator('[data-field="uploads"]')).toContainText(`→ ${t('stream_alerts.channel_deleted')}`);
-    await subRow(page, 12).locator('[data-edit-sub]').click();
-    await expect(page.locator('#uploads-channel')).toHaveValue('');
-    await expect(page.locator('#uploads-channel option:checked')).toHaveText(t('stream_alerts.uploads_channel_same'));
+    await openEditor(page, 12, 'youtube');
+    await expect(editUpload(page, 'channel')).toHaveValue('');
+    await expect(editUpload(page, 'channel').locator('option:checked')).toHaveText(t('stream_alerts.uploads_channel_same'));
   });
 
   test('hinzufügen: Bereich erscheint bei YouTube, Einstellungen werden nach add gespeichert', async ({ page }) => {
@@ -400,8 +498,8 @@ test.describe('Neue YouTube-Videos', () => {
       t('stream_alerts.uploads_row', { list: t('stream_alerts.uploads_videos') }));
 
     // Danach bearbeiten: Werte aus der Antwort des Bots
-    await subRow(page, 20).locator('[data-edit-sub]').click();
-    await expect(uploadSwitch(page, 'videos')).toHaveAttribute('aria-checked', 'true');
+    await openEditor(page, 20, 'youtube');
+    await expect(editUpload(page, 'videos')).toHaveAttribute('aria-checked', 'true');
   });
 
   test('hinzufügen ohne Einstellungen: kein set-uploads, Formular beim nächsten Mal wieder leer', async ({ page }) => {
@@ -416,16 +514,16 @@ test.describe('Neue YouTube-Videos', () => {
     await expect(subRow(page, 20).locator('[data-field="uploads"]')).toBeHidden();
   });
 
-  test('Fehler bei set-uploads: Meldung; beim Bearbeiten bleibt das Formular offen', async ({ page }) => {
+  test('Fehler bei set-uploads: Meldung; die Bearbeitung bleibt offen', async ({ page }) => {
     await resetBot({ ...withSubs({ youtube: [{ ...YOUTUBE, uploads: UPLOADS_ON }] }), 'stream_alerts/set-uploads': { status: 400, error: 'Nachricht zu lang' } });
     const dialogs = collectDialogs(page);
     await page.goto(PAGE);
-    await subRow(page, 12).locator('[data-edit-sub]').click();
-    await page.locator('#confirm-sub-btn').click();
+    await openEditor(page, 12, 'youtube');
+    await editor(page, 'youtube').locator('[data-editor-save]').click();
     await expect.poll(() => dialogs.join('\n')).toContain('Nachricht zu lang');
-    await expect(subForm(page)).toBeVisible();
+    await expect(editor(page, 'youtube')).toBeVisible();
     // Zeile unverändert
-    await expect(subRow(page, 12).locator('[data-field="uploads"]')).toContainText(`→ #${CHANNELS[0].name}`);
+    await expect(tabRow(page, 12).locator('[data-field="uploads"]')).toContainText(`→ #${CHANNELS[0].name}`);
   });
 
   test('Fehler bei set-uploads nach dem Hinzufügen: Kanal bleibt angelegt, Meldung', async ({ page }) => {
@@ -450,11 +548,97 @@ test.describe('Neue YouTube-Videos', () => {
     });
     const dialogs = collectDialogs(page);
     await page.goto(PAGE);
-    await subRow(page, 12).locator('[data-edit-sub]').click();
-    await page.locator('#confirm-sub-btn').click();
-    await expect(subForm(page)).toBeHidden();
+    await openEditor(page, 12, 'youtube');
+    await saveEditor(page, 'youtube');
     await page.waitForTimeout(300);
     expect(dialogs).toEqual([warning]);
+  });
+});
+
+test.describe('Texteditor und Emojis in der Bearbeitung', () => {
+  const message = (page: Page) => editField(page, 'twitch', 'message');
+  const counter = (page: Page) => editor(page, 'twitch').locator('[data-char-count]');
+  const pickerSearch = (page: Page) => page.getByRole('combobox', { name: 'Suchen' });
+  const pickerEmoji = (page: Page, label: string) => page.getByRole('option', { name: new RegExp(`(^|, )${label}(,|$)`) });
+  const setCursor = (page: Page, start: number, end = start) =>
+    message(page).evaluate((el: HTMLTextAreaElement, [a, b]) => el.setSelectionRange(a, b), [start, end]);
+
+  async function pick(page: Page, search: string, label = search) {
+    await editor(page, 'twitch').locator('[data-emoji-picker-toggle]').click();
+    await pickerSearch(page).fill(search);
+    await pickerEmoji(page, label).click();
+  }
+
+  test('Toolbar formatiert die Auswahl, Zähler zählt mit', async ({ page }) => {
+    await page.goto(PAGE);
+    await openEditor(page, 11, 'twitch');
+    await message(page).fill('Live jetzt');
+    await expect(counter(page)).toHaveText('10/200');
+    await setCursor(page, 0, 4);
+    await editor(page, 'twitch').locator('[data-md="bold"]').click();
+    await expect(message(page)).toHaveValue('**Live** jetzt');
+    await expect(counter(page)).toHaveText('14/200');
+  });
+
+  test('Emoji-Button fügt an der Cursor-Stelle ein, Server-Emojis als Code', async ({ page }) => {
+    await page.goto(PAGE);
+    await openEditor(page, 11, 'twitch');
+    await message(page).fill('Hallo Welt');
+    await setCursor(page, 5);
+    await pick(page, 'party');
+    await expect(message(page)).toHaveValue('Hallo<a:party:400000000000000002> Welt');
+    await expect(message(page)).toBeFocused();
+    expect(await message(page).evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe(5 + '<a:party:400000000000000002>'.length);
+    await expect(counter(page)).toHaveText('38/200');
+
+    // Markierter Text wird ersetzt; der Button zeigt keine Vorschau, sondern bleibt 🙂
+    await setCursor(page, 0, 5);
+    await pick(page, 'grinsendes Gesicht');
+    await expect(message(page)).toHaveValue('😀<a:party:400000000000000002> Welt');
+    await expect(editor(page, 'twitch').locator('[data-emoji-picker-toggle]')).toHaveText('🙂');
+
+    await saveEditor(page, 'twitch');
+    expect((await waitForBotCall('stream_alerts/edit')).message).toBe('😀<a:party:400000000000000002> Welt');
+  });
+
+  test('passt das Emoji nicht mehr in 200 Zeichen, bleibt der Text, der Zähler wird kurz rot', async ({ page }) => {
+    await page.goto(PAGE);
+    await openEditor(page, 11, 'twitch');
+    const text = 'x'.repeat(190);
+    await message(page).fill(text);
+    await pick(page, 'party');
+    await expect(message(page)).toHaveValue(text);
+    await expect(counter(page)).toHaveClass(/text-red-400/);
+    await expect(counter(page)).not.toHaveClass(/text-red-400/, { timeout: 3000 });
+    await expect(counter(page)).toHaveText('190/200');
+  });
+
+  test('über 200 Zeichen (z. B. durch die Toolbar): Hinweis statt Speichern', async ({ page }) => {
+    const dialogs = collectDialogs(page);
+    await page.goto(PAGE);
+    await openEditor(page, 11, 'twitch');
+    await message(page).fill('x'.repeat(199));
+    await setCursor(page, 0, 199);
+    await editor(page, 'twitch').locator('[data-md="bold"]').click();
+    await expect(counter(page)).toHaveText('203/200');
+    await expect(counter(page)).toHaveClass(/text-red-400/);
+    await editor(page, 'twitch').locator('[data-editor-save]').click();
+    await expect.poll(() => dialogs).toEqual([t('stream_alerts.message_too_long', { max: 200 })]);
+    expect(await botCalls('stream_alerts/edit')).toHaveLength(0);
+    await expect(editor(page, 'twitch')).toBeVisible();
+  });
+
+  test('YouTube: auch die Nachricht für neue Videos hat Toolbar, Emojis und Zähler', async ({ page }) => {
+    await page.goto(PAGE);
+    await openEditor(page, 12, 'youtube');
+    const yt = editor(page, 'youtube');
+    await expect(yt.locator('[data-md-toolbar]')).toHaveCount(2);
+    await expect(yt.locator('[data-emoji-picker-toggle]')).toHaveCount(2);
+    await yt.locator('[data-emoji-picker][data-emoji-picker="edit-youtube-uploads-message"] [data-emoji-picker-toggle]').click();
+    await pickerSearch(page).fill('blau');
+    await pickerEmoji(page, 'blau').click();
+    await expect(page.locator('#edit-youtube-uploads-message')).toHaveValue('<:blau:400000000000000001>');
+    await expect(yt.locator('[data-char-count="edit-youtube-uploads-message"]')).toHaveText('26/200');
   });
 });
 
@@ -528,10 +712,9 @@ test.describe('Verknüpfungen', () => {
 
   test('Ziel-Channel geändert: Auswahl und Verknüpfung zeigen den neuen', async ({ page }) => {
     await page.goto(PAGE);
-    await subRow(page, 11).locator('[data-edit-sub]').click();
-    await fillSubForm(page, { channel: CHANNELS[1].id });
-    await page.locator('#confirm-sub-btn').click();
-    await expect(subForm(page)).toBeHidden();
+    await openEditor(page, 11, 'twitch');
+    await editField(page, 'twitch', 'channel').selectOption(CHANNELS[1].id);
+    await saveEditor(page, 'twitch');
     await expect(page.locator('#link-sub-a option[value="101"]')).toHaveText(`TwitchStar (Twitch) → #${CHANNELS[1].name}`);
     await expect(page.locator('#link-sub-b option[value="101"]')).toHaveText(`TwitchStar (Twitch) → #${CHANNELS[1].name}`);
     await expect(linkRow(page, 7).locator('[data-side="a"] [data-field="target"]')).toHaveText(`→ #${CHANNELS[1].name}`);
@@ -658,8 +841,9 @@ test.describe('Tab „Streamplan“', () => {
     await expect(page.locator('#tab-panel-schedule')).toBeVisible();
   }
 
-  test('Tabs: Alerts zuerst, Streamplan per Klick und per #schedule in der Adresse', async ({ page }) => {
+  test('Tabs: Übersicht zuerst, dann Twitch, Kick, YouTube, Streamplan; per Klick und per #schedule', async ({ page }) => {
     await page.goto(PAGE);
+    await expect(page.locator('[role="tab"]')).toHaveText([t('stream_alerts.tab_alerts'), 'Twitch', 'Kick', 'YouTube', t('stream_alerts.tab_schedule')]);
     await expect(page.locator('#tab-panel-alerts')).toBeVisible();
     await expect(page.locator('#tab-panel-schedule')).toBeHidden();
     await scheduleTab(page).click();

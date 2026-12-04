@@ -9,9 +9,11 @@ import ScheduleRow from '../../../../components/stream-alerts/ScheduleRow.astro'
 import Tabs from '../../../../components/Tabs.astro';
 import Badge from '../../../../components/Badge.astro';
 import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
-import Switch from '../../../../components/Switch.astro';
+import UploadsFields from '../../../../components/stream-alerts/UploadsFields.astro';
+import ChannelEditor from '../../../../components/stream-alerts/ChannelEditor.astro';
+import type { ServerEmoji } from '../../../../lib/emoji';
 import { callGuildAction } from '../../../../lib/botApi';
-import { PLATFORM_META, channelLabel, subscriptionLabel } from '../../../../lib/streamPlatforms';
+import { MESSAGE_MAX_LENGTH, PLATFORM_META, PLATFORM_TABS, channelLabel, subscriptionLabel } from '../../../../lib/streamPlatforms';
 import { SCHEDULE_IMAGE_HEIGHT, SCHEDULE_IMAGE_WIDTH, SCHEDULE_MAX_TEXT_LENGTH, SCHEDULE_TEXT_PLACEHOLDERS, scheduleCanToggle, scheduleLimitNote, type ScheduleOverview, type ScheduleTexts } from '../../../../lib/streamSchedule';
 
 const { guildId } = Astro.params;
@@ -47,10 +49,14 @@ const mainDataPromise = (async () => {
   }
 })();
 
+// Server-Emojis für den Emoji-Button der Nachrichten — ohne sie gibt es nur die Standard-Emojis
+const emojisPromise: Promise<ServerEmoji[]> = callGuildAction(Astro, 'guild', 'emojis', guildId!)
+  .then((r: { emojis: ServerEmoji[] }) => r.emojis)
+  .catch(() => []);
 const linksPromise = callGuildAction(Astro, 'stream_alerts', 'list-links', guildId!).catch(() => null);
 const schedulePromise: Promise<ScheduleOverview | null> = callGuildAction(Astro, 'stream_alerts', 'schedule', guildId!).catch(() => null);
 
-const [mainData, linksResult, schedule] = await Promise.all([mainDataPromise, linksPromise, schedulePromise]);
+const [mainData, linksResult, schedule, customEmojis] = await Promise.all([mainDataPromise, linksPromise, schedulePromise, emojisPromise]);
 
 if (mainData.ok) {
   guildName = mainData.info.name;
@@ -131,10 +137,19 @@ const scheduleCustomTexts = {
   errImageLoad: t('stream_alerts.schedule_custom_err_image_load'),
 };
 const scheduleLimitText = schedule ? scheduleLimitNote(schedule, scheduleTexts) : '';
+// Übersicht, je Plattform ein Tab zum Bearbeiten ihrer Kanäle, Streamplan
 const tabs = [
   { key: 'alerts', label: t('stream_alerts.tab_alerts') },
+  ...PLATFORM_TABS.map((key) => ({ key, label: PLATFORM_META[key].label })),
   { key: 'schedule', label: t('stream_alerts.tab_schedule') },
 ];
+// Hinweis im Plattform-Tab, welche Rolle erwähnt wird (ohne Premium die eine für alle Plattformen)
+const pingNoteTexts = { role: t('stream_alerts.ping_note'), none: t('stream_alerts.ping_note_none') };   // role enthält "{role}"
+const pingNote = (platform: string) => {
+  const roleId = premiumActive ? pingRoles[platform] : pingRoles.all;
+  const role = roles.find((r) => r.id === roleId);
+  return role ? pingNoteTexts.role.replace('{role}', `@${role.name}`) : pingNoteTexts.none;
+};
 
 const i18n = {
   save: t('common.save'),
@@ -142,8 +157,9 @@ const i18n = {
   errorGeneric: t('common.error_generic'),
   errorServerTemplate: t('common.error_server'), // enthält "{status}"
   unexpectedResponseTemplate: t('stream_alerts.unexpected_response'), // enthält "{status}"
-  subFormAddTitle: t('stream_alerts.sub_form_add_title'),
-  subFormEditTitle: t('stream_alerts.sub_form_edit_title'),
+  editorTitle: t('stream_alerts.editor_title'),   // enthält "{name}"
+  messageTooLong: t('stream_alerts.message_too_long'),   // enthält "{max}"
+  pingNote: pingNoteTexts,
   alertUsernameRequired: t('stream_alerts.alert_username_required'),
   confirmRemoveSub: t('stream_alerts.confirm_remove_sub'),
   alertBothChannels: t('stream_alerts.alert_both_channels'),
@@ -286,37 +302,11 @@ const pageConfig = {
 
           <div class="mb-4">
             <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.message_label')}</label>
-            <input type="text" id="new-sub-message" maxlength="200" placeholder={t('stream_alerts.message_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
+            <input type="text" id="new-sub-message" maxlength={MESSAGE_MAX_LENGTH} placeholder={t('stream_alerts.message_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
           </div>
 
           <!-- Nur bei YouTube: neue Videos und Shorts (Bot: Aktion set-uploads) -->
-          <div id="sub-uploads" class="hidden mb-4 p-4 rounded-lg border border-slate-800">
-            <p class="text-sm font-semibold text-white mb-1">{t('stream_alerts.uploads_title')}</p>
-            <p class="text-xs text-slate-400 mb-3">{t('stream_alerts.uploads_desc')}</p>
-            <div class="flex flex-wrap gap-x-6 gap-y-3 mb-3">
-              {(['videos', 'shorts', 'ping'] as const).map((key) => (
-                <label class="inline-flex items-center gap-2 text-sm text-slate-300">
-                  <Switch checked={false} id={`uploads-${key}`} aria-label={t(`stream_alerts.uploads_${key}`)} />
-                  <span>{t(`stream_alerts.uploads_${key}`)}</span>
-                </label>
-              ))}
-            </div>
-            <p class="text-xs text-slate-400 mb-3">{t('stream_alerts.uploads_ping_hint')}</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="uploads-channel" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.uploads_channel_label')}</label>
-                <select id="uploads-channel" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
-                  <option value="">{t('stream_alerts.uploads_channel_same')}</option>
-                  {channels.map((ch) => <option value={ch.id} data-channel-name={ch.name}>#{ch.name}</option>)}
-                </select>
-              </div>
-              <div>
-                <label for="uploads-message" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.uploads_message_label')}</label>
-                <input type="text" id="uploads-message" maxlength="200" placeholder={t('stream_alerts.uploads_message_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
-              </div>
-            </div>
-          </div>
-
+          <UploadsFields prefix="uploads" id="sub-uploads" channels={channels} class="hidden mb-4" />
           <div class="flex gap-2">
             <button id="confirm-sub-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors">{t('common.save')}</button>
             <button id="cancel-sub-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-colors">{t('common.cancel')}</button>
@@ -372,6 +362,39 @@ const pageConfig = {
       </section>
     </div>
 
+    <!-- Je Plattform: ihre Kanäle bearbeiten (Hinzufügen bleibt in der Übersicht) -->
+    {PLATFORM_TABS.map((key) => {
+      const meta = PLATFORM_META[key];
+      const subs = subscriptions[key] ?? [];
+      return (
+        <div role="tabpanel" id={`tab-panel-${key}`} aria-labelledby={`tab-${key}`} data-tab-panel={key} class="hidden">
+          <section class="rounded-xl glass-panel p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <h2 class="flex items-center gap-2 text-base font-bold text-white">
+                <PlatformIcon platform={key} class={`w-4 h-4 ${meta.colorClass}`} />
+                <span>{t('stream_alerts.platform_channels_title', { platform: meta.label })}</span>
+              </h2>
+              <span class="text-sm text-slate-400"><span data-tab-count={key}>{subs.length}</span>/{premiumActive ? limits[key].premium : limits[key].free}</span>
+            </div>
+            <p class="text-sm text-slate-400 mb-5">
+              <span data-ping-note={key}>{pingNote(key)}</span>
+              {' · '}
+              <button type="button" data-goto-overview class="text-primary-400 hover:underline">{t('stream_alerts.ping_note_change')}</button>
+            </p>
+            <div class="space-y-2" data-tab-group={key}>
+              {subs.map((sub) => <SubRow sub={sub} platform={key} botOnline={botOnline} />)}
+              <ChannelEditor platform={key} channels={channels} emojis={customEmojis} />
+            </div>
+            <div data-tab-empty={key} class:list={[{ hidden: subs.length > 0 }]}>
+              <p class="text-sm text-slate-400 py-2">{t('stream_alerts.platform_no_subs', { platform: meta.label })}</p>
+              <button type="button" data-tab-add={key} disabled={!botOnline} class="mt-2 px-3 py-1.5 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-50">
+                + {t('common.add')}
+              </button>
+            </div>
+          </section>
+        </div>
+      );
+    })}
     <!-- Streamplan als Discord-Events -->
     <div role="tabpanel" id="tab-panel-schedule" aria-labelledby="tab-schedule" data-tab-panel="schedule" class="hidden">
       <section class="rounded-xl glass-panel p-6">

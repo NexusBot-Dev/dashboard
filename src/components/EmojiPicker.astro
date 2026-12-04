@@ -1,17 +1,20 @@
 ---
 // Emoji-Auswahl neben einem Textfeld: Standard-Emojis (Twemoji wie in Discord) und optional
 // die Emojis des Servers. Ein Klick trägt das Emoji ins Feld ein (<:name:id> bei Server-Emojis).
+// Mit insert fügt er es stattdessen an der Cursor-Stelle eines Textfelds ein (für Nachrichten,
+// z. B. in der MarkdownToolbar) und zeigt im Button keine Vorschau.
 // Verhalten aus src/scripts/emoji-picker.ts — die Seite ruft setupEmojiPickers() auf.
 import 'twemoji-colr-font/twemoji.css';
 import { customEmojiCode, type ServerEmoji } from '../lib/emoji';
 
 interface Props {
-  target: string; // id des <input>
+  target: string; // id des <input> bzw. (mit insert) des <textarea>
   serverEmojis?: ServerEmoji[];
   disabled?: boolean;
+  insert?: boolean;
 }
 
-const { target, serverEmojis = [], disabled = false } = Astro.props;
+const { target, serverEmojis = [], disabled = false, insert = false } = Astro.props;
 const t = Astro.locals.t;
 
 const config = {
@@ -21,7 +24,7 @@ const config = {
 };
 ---
 
-<div class="relative shrink-0" data-emoji-picker={target} data-config={JSON.stringify(config)}>
+<div class="relative shrink-0" data-emoji-picker={target} data-emoji-insert={insert ? 'true' : undefined} data-config={JSON.stringify(config)}>
   <button
     type="button"
     data-emoji-picker-toggle
@@ -30,9 +33,14 @@ const config = {
     aria-expanded="false"
     aria-label={t('emoji_picker.open')}
     title={t('emoji_picker.open')}
-    class="w-10 h-10 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 flex items-center justify-center text-xl disabled:opacity-50 disabled:cursor-not-allowed"
+    class:list={[
+      'border border-slate-700 hover:bg-slate-800 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed',
+      insert ? 'w-8 h-8 rounded-md text-base' : 'w-10 h-10 rounded-lg bg-slate-900 text-xl',
+    ]}
   >
-    <span data-emoji-picker-preview class="emoji-twemoji leading-none" aria-hidden="true"></span>
+    {insert
+      ? <span class="emoji-twemoji leading-none" aria-hidden="true">🙂</span>
+      : <span data-emoji-picker-preview class="emoji-twemoji leading-none" aria-hidden="true"></span>}
   </button>
   <div
     data-emoji-picker-popover

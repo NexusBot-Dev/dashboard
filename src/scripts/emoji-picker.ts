@@ -61,6 +61,24 @@ function renderPreview(preview: HTMLElement, value: string) {
   }
 }
 
+/**
+ * Emoji an der Cursor-Stelle einsetzen (ersetzt eine Markierung). Würde das Feld dadurch länger als
+ * maxlength, bleibt es unverändert und meldet das mit dem Ereignis „emoji-picker:too-long“.
+ */
+export function insertAtCursor(field: HTMLInputElement | HTMLTextAreaElement, text: string): boolean {
+  const start = field.selectionStart ?? field.value.length;
+  const end = field.selectionEnd ?? start;
+  const value = field.value.slice(0, start) + text + field.value.slice(end);
+  if (field.maxLength > 0 && value.length > field.maxLength) {
+    field.dispatchEvent(new Event('emoji-picker:too-long', { bubbles: true }));
+    return false;
+  }
+  field.value = value;
+  field.selectionStart = field.selectionEnd = start + text.length;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+
 async function createPicker(config: PickerConfig): Promise<Picker> {
   const locale = LOCALES[config.lang] ?? LOCALES.en;
   const [{ default: PickerElement }, { default: baseI18n }] = await Promise.all([
@@ -83,11 +101,12 @@ async function createPicker(config: PickerConfig): Promise<Picker> {
 }
 
 function setupPicker(root: HTMLElement) {
-  const input = document.getElementById(root.dataset.emojiPicker ?? '') as HTMLInputElement | null;
+  const input = document.getElementById(root.dataset.emojiPicker ?? '') as HTMLInputElement | HTMLTextAreaElement | null;
   const toggle = root.querySelector<HTMLButtonElement>('[data-emoji-picker-toggle]');
   const popover = root.querySelector<HTMLElement>('[data-emoji-picker-popover]');
   const preview = root.querySelector<HTMLElement>('[data-emoji-picker-preview]');
-  if (!input || !toggle || !popover || !preview) return;
+  const insert = root.dataset.emojiInsert === 'true';   // an der Cursor-Stelle einfügen, keine Vorschau
+  if (!input || !toggle || !popover || (!insert && !preview)) return;
 
   const config = JSON.parse(root.dataset.config ?? '{}') as PickerConfig;
   // Server-Emojis über die Bild-URL wiederfinden (Namen können doppelt vorkommen)
@@ -130,8 +149,12 @@ function setupPicker(root: HTMLElement) {
         const detail: EmojiClickEventDetail = event.detail;
         const value = detail.unicode ?? codeByUrl.get((detail.emoji as { url?: string }).url ?? '') ?? '';
         if (!value) return;
-        input.value = value;
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        if (insert) {
+          insertAtCursor(input, value);
+        } else {
+          input.value = value;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
         close();
         input.focus();
       });
@@ -144,8 +167,10 @@ function setupPicker(root: HTMLElement) {
   };
 
   toggle.addEventListener('click', () => (isOpen() ? close() : void open()));
-  input.addEventListener('input', () => renderPreview(preview, input.value.trim()));
-  renderPreview(preview, input.value.trim());
+  if (preview) {
+    input.addEventListener('input', () => renderPreview(preview, input.value.trim()));
+    renderPreview(preview, input.value.trim());
+  }
 
   root.addEventListener('emoji-picker:close', close);
   root.addEventListener('keydown', (event) => {

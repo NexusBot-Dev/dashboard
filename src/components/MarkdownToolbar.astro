@@ -1,10 +1,16 @@
 ---
 // Markdown-Toolbar über einem Textfeld. Verhalten aus src/scripts/markdown-toolbar.ts.
+// Mit emojis kommt am Ende ein Emoji-Button dazu (fügt an der Cursor-Stelle ein; die Seite ruft
+// dann auch setupEmojiPickers() aus src/scripts/emoji-picker.ts auf).
+import EmojiPicker from './EmojiPicker.astro';
+import type { ServerEmoji } from '../lib/emoji';
+
 interface Props {
   target: string; // id des <textarea>
+  emojis?: ServerEmoji[]; // Server-Emojis für den Emoji-Button; ohne die Angabe kein Button
 }
 
-const { target } = Astro.props;
+const { target, emojis } = Astro.props;
 const t = Astro.locals.t;
 const BTN = 'h-8 rounded-md border border-slate-700 hover:bg-slate-800';
 ---
@@ -22,4 +28,10 @@ const BTN = 'h-8 rounded-md border border-slate-700 hover:bg-slate-800';
   <button type="button" data-md="list" class={`w-8 ${BTN} text-sm`}>•</button>
   <button type="button" data-md="code" class={`w-8 ${BTN} text-xs font-mono`}>{'</>'}</button>
   <button type="button" data-md="codeblock" class={`px-2 ${BTN} text-xs font-mono`}>{'{ }'}</button>
+  {emojis && (
+    <>
+      <span class="w-px bg-slate-700 mx-1"></span>
+      <EmojiPicker target={target} serverEmojis={emojis} insert />
+    </>
+  )}
 </div>

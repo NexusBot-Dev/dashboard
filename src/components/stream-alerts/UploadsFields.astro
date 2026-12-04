@@ -1,0 +1,59 @@
+---
+// Einstellungen „Neue Videos“ eines YouTube-Kanals (Bot: Aktion set-uploads). Steht im Formular
+// „Hinzufügen“ der Übersicht (prefix "uploads", einfaches Textfeld) und in der Bearbeitung im
+// YouTube-Tab (prefix "edit-youtube-uploads", Nachricht mit Texteditor und Emojis).
+// Ids: <prefix>-videos|shorts|ping|channel|message. Verhalten: uploadsForm() in src/scripts/pages/stream-alerts.ts.
+import Switch from '../Switch.astro';
+import MarkdownToolbar from '../MarkdownToolbar.astro';
+import CharCount from './CharCount.astro';
+import type { ServerEmoji } from '../../lib/emoji';
+import { MESSAGE_MAX_LENGTH } from '../../lib/streamPlatforms';
+
+interface Props {
+  prefix: string;
+  channels: { id: string; name: string }[];
+  editor?: boolean;            // Nachricht als Textfeld mit Toolbar, Emojis und Zähler
+  emojis?: ServerEmoji[];
+  id?: string;                 // id des Bereichs
+  class?: string;
+}
+
+const { prefix, channels, editor = false, emojis = [], id, class: className } = Astro.props;
+const t = Astro.locals.t;
+const FIELD = 'w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
+---
+
+<div id={id} class:list={['p-4 rounded-lg border border-slate-800', className]}>
+  <p class="text-sm font-semibold text-white mb-1">{t('stream_alerts.uploads_title')}</p>
+  <p class="text-xs text-slate-400 mb-3">{t('stream_alerts.uploads_desc')}</p>
+  <div class="flex flex-wrap gap-x-6 gap-y-3 mb-3">
+    {(['videos', 'shorts', 'ping'] as const).map((key) => (
+      <label class="inline-flex items-center gap-2 text-sm text-slate-300">
+        <Switch checked={false} id={`${prefix}-${key}`} aria-label={t(`stream_alerts.uploads_${key}`)} />
+        <span>{t(`stream_alerts.uploads_${key}`)}</span>
+      </label>
+    ))}
+  </div>
+  <p class="text-xs text-slate-400 mb-3">{t('stream_alerts.uploads_ping_hint')}</p>
+  <div class:list={['grid grid-cols-1 gap-3', !editor && 'sm:grid-cols-2']}>
+    <div>
+      <label for={`${prefix}-channel`} class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.uploads_channel_label')}</label>
+      <select id={`${prefix}-channel`} class={FIELD}>
+        <option value="">{t('stream_alerts.uploads_channel_same')}</option>
+        {channels.map((ch) => <option value={ch.id} data-channel-name={ch.name}>#{ch.name}</option>)}
+      </select>
+    </div>
+    <div>
+      <label for={`${prefix}-message`} class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.uploads_message_label')}</label>
+      {editor ? (
+        <>
+          <MarkdownToolbar target={`${prefix}-message`} emojis={emojis} />
+          <textarea id={`${prefix}-message`} rows="3" maxlength={MESSAGE_MAX_LENGTH} placeholder={t('stream_alerts.uploads_message_placeholder')} class:list={[FIELD, 'resize-y']}></textarea>
+          <CharCount target={`${prefix}-message`} />
+        </>
+      ) : (
+        <input type="text" id={`${prefix}-message`} maxlength={MESSAGE_MAX_LENGTH} placeholder={t('stream_alerts.uploads_message_placeholder')} class={FIELD} />
+      )}
+    </div>
+  </div>
+</div>

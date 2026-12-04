@@ -1,0 +1,12 @@
+---
+// Zeichenzähler „x/200“ unter einem Textfeld. Aktualisiert wird er von setupCharCounts()
+// in src/scripts/pages/stream-alerts.ts (beim Tippen, nach Toolbar und Emojis, und wenn ein
+// Emoji nicht mehr passt: dann kurz rot).
+interface Props {
+  target: string; // id des Textfelds (mit maxlength)
+}
+
+const { target } = Astro.props;
+---
+
+<p class="mt-1 text-right text-xs text-slate-400 tabular-nums" data-char-count={target} aria-live="polite"></p>

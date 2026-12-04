@@ -263,7 +263,6 @@ export const defaultBotData = {
 
   'leveling/get-xp-settings': {
     xp_min: 15, xp_max: 25, cooldown_seconds: 60, levelup_channel_id: null,
-    currency_name: 'Coins', points_min: 1, points_max: 5, shop_enabled: false,
     voice_xp_enabled: false, voice_xp_min: 5, voice_xp_max: 8,
   },
   'leveling/list-roles': {

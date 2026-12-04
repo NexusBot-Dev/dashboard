@@ -52,6 +52,15 @@ function setupStyle(root: HTMLElement, api: DashboardApi) {
   const field = <T extends HTMLElement = HTMLElement>(name: string) => q<T>(`[data-field="${name}"]`);
   const role = <T extends HTMLElement = HTMLElement>(name: string) => q<T>(`[data-role="${name}"]`);
 
+  // Profilbild in der Vorschau: lädt es nicht (z. B. inzwischen geändert), Bild entfernen — sonst zeigt der Browser
+  // ein Fehlersymbol im Kreis. Der Fehler kann schon vor diesem Skript passiert sein, daher auch den Ist-Zustand prüfen.
+  const avatar = role('preview-avatar').querySelector('img');
+  if (avatar) {
+    const dropIfBroken = () => { if (avatar.complete && avatar.naturalWidth === 0) avatar.remove(); };
+    avatar.addEventListener('error', () => avatar.remove());
+    dropIfBroken();
+  }
+
   const styleSelect = field<HTMLSelectElement>('style');
   const titleInput = field<HTMLInputElement>('title');
   const imageInput = field<HTMLInputElement>('image_url');

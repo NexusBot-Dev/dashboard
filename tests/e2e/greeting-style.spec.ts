@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { login, resetBot, waitForBotCall, botCalls, collectDialogs, t, dbQuery } from './support/helpers';
 import { CHANNELS, GREETING_STYLE } from './support/fixtures.mjs';
-import { GUILD_ID } from './support/env.mjs';
+import { GUILD_ID, SESSION_ID } from './support/env.mjs';
 import { navigateToArea, openArea } from './support/welcome-areas';
 
 // Bereich „Aussehen“ für Willkommen, Abschied und Boosts (components/GreetingStyle.astro, scripts/greeting-style.ts).
@@ -29,6 +30,7 @@ function styleArea(page: Page, kind: string) {
     save: role('save'),
     embed: role('preview-embed'), embedTitle: role('preview-title'), embedText: role('preview-text'),
     embedImage: role('preview-embed-image'), mention: role('preview-mention'),
+    avatar: role('preview-avatar'),
     plainTitle: role('preview-plain-title'), plainText: role('preview-plain-text'), imageEmbed: role('preview-image-embed'),
   };
 }
@@ -57,6 +59,8 @@ for (const { kind, area, switches, sample } of KINDS) {
     test('Standard: Embed-Vorschau mit Standardtitel, Speichern aus', async ({ page }) => {
       await openArea(page, area);
       const s = styleArea(page, kind);
+      await expect(s.avatar).toBeVisible();
+      await expect(s.avatar.locator('img')).toHaveCount(0);   // Test-Session ohne Profilbild: grauer Kreis
       await expect(s.root).toBeVisible();
       await expect(s.style).toHaveValue('embed');
       await expect(s.save).toBeDisabled();
@@ -266,3 +270,75 @@ test('Handy: keine seitliche Scrollleiste', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+
+// Eigene Session mit Profilbild, damit die gemeinsame Test-Session unverändert bleibt
+async function loginWithAvatar(context: import('@playwright/test').BrowserContext, avatarUrl: string) {
+  const hash = (id: string) => createHash('sha256').update(id).digest('hex');
+  const ownId = `e2e-avatar-${createHash('sha256').update(avatarUrl).digest('hex').slice(0, 8)}`;
+  await dbQuery('DELETE FROM dashboard_sessions WHERE id = ?', [hash(ownId)]);
+  await dbQuery(
+    `INSERT INTO dashboard_sessions (id, discord_user_id, username, global_name, avatar_url, access_token, refresh_token, expires_at)
+     SELECT ?, discord_user_id, username, global_name, ?, access_token, refresh_token, expires_at
+     FROM dashboard_sessions WHERE id = ?`,
+    [hash(ownId), avatarUrl, hash(SESSION_ID)]
+  );
+  await login(context, ownId);
+  return () => dbQuery('DELETE FROM dashboard_sessions WHERE id = ?', [hash(ownId)]);
+}
+
+test('Vorschau zeigt das eigene Profilbild statt des grauen Kreises (alle drei Bereiche)', async ({ page, context }) => {
+  const avatar = 'https://img.test/avatar.png';
+  const cleanup = await loginWithAvatar(context, avatar);
+  try {
+    await openArea(page, 'welcome');
+    for (const { kind, area } of KINDS) {
+      if (area !== 'welcome') await page.getByRole('tab', { name: t(area === 'goodbye' ? 'welcome.goodbye_title' : 'boost.title') }).click();
+      const img = styleArea(page, kind).avatar.locator('img');
+      await expect(img).toBeVisible();
+      await expect(img).toHaveAttribute('src', avatar);
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+    }
+    // Klartext: kein Embed, also auch kein Profilbild (wie in Discord)
+    await page.getByRole('tab', { name: t('welcome.title') }).click();
+    const s = styleArea(page, 'welcome');
+    await s.style.selectOption('text');
+    await expect(s.avatar).toBeHidden();
+  } finally {
+    await cleanup();
+  }
+});
+
+// Direkt aufgerufen verdrahtet Astro die Seite erst nach „load“ (das Bild ist dann schon gescheitert);
+// beim Wechsel ohne Neuladen (ClientRouter) kann das Bild erst danach scheitern — beide Wege abdecken.
+for (const { how, navigate } of [{ how: 'direkt aufgerufen', navigate: false }, { how: 'ohne Neuladen geöffnet', navigate: true }]) {
+  test(`Profilbild lädt nicht (${how}): Bild wird entfernt, grauer Kreis bleibt`, async ({ page, context }) => {
+    const url = `https://img.test/avatar-weg-${navigate ? 'spaet' : 'sofort'}.png`;
+    let release = () => {};
+    const failed = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(url, async (route) => {
+      if (navigate) await failed;   // erst scheitern lassen, wenn das Skript sicher durch ist
+      await route.fulfill({ status: 404, body: '' });
+    });
+    const cleanup = await loginWithAvatar(context, url);
+    try {
+      const s = styleArea(page, 'welcome');
+      if (navigate) {
+        // Der Header zeigt dasselbe Profilbild — „load“ käme erst nach release(), daher nur bis domcontentloaded
+        await page.goto(`/server/${GUILD_ID}/levels/`, { waitUntil: 'domcontentloaded' });
+        await navigateToArea(page, 'welcome');
+        await expect(s.root).toHaveAttribute('data-bound', 'true');
+        await expect(s.avatar.locator('img')).toHaveCount(1);   // Skript ist durch, Bild lädt noch
+        release();
+      } else {
+        await openArea(page, 'welcome');
+      }
+      await expect(s.avatar.locator('img')).toHaveCount(0);
+      await expect(s.avatar).toBeVisible();
+      await expect(s.avatar).toHaveClass(/bg-slate-700/);
+    } finally {
+      release();
+      await cleanup();
+    }
+  });
+}

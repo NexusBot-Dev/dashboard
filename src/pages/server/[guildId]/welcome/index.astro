@@ -118,7 +118,7 @@ const DEFAULT_ACCENT = '#00f5d4';
 const storedColor = Number(settings.color);
 const serverColor = premiumActive && storedColor > 0 && storedColor <= 0xffffff ? '#' + storedColor.toString(16).padStart(6, '0') : DEFAULT_ACCENT;
 const styleProps = (kind: GreetingKind) => ({
-  kind, value: styles?.[kind] ?? null, premiumActive, botOnline, serverColor, previewName: displayName,
+  kind, value: styles?.[kind] ?? null, premiumActive, botOnline, serverColor, previewName: displayName, previewAvatar: session?.avatarUrl ?? null,
   previewEmbedHtml: stylePreviews[kind].embed, previewTextHtml: stylePreviews[kind].text,
 });
 

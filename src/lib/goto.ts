@@ -19,6 +19,9 @@ export const GOTO_TARGETS = {
   embeds: 'embeds/',
   giveaways: 'giveaways/',
   moderation: 'moderation/',
+  bans: 'moderation/#bans',
+  timeouts: 'moderation/#timeouts',
+  warnings: 'moderation/#warnings',
   modules: 'modules/',
   settings: 'settings/',
 } as const;

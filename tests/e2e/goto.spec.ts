@@ -32,6 +32,14 @@ test('auch über die Startseite: /?goto=stream-schedule', async ({ page }) => {
   await expect(page.locator('#tab-schedule')).toHaveAttribute('aria-selected', 'true');
 });
 
+test('/server/?goto=warnings führt direkt zum Verwarnungen-Tab der Moderation', async ({ page }) => {
+  await page.goto('/server/?goto=warnings');
+  await expect(page).toHaveURL(new RegExp(`/server/${GUILD_ID}/moderation/#warnings$`));
+  await expect(page.locator('#tab-warnings')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#tab-panel-warnings')).toBeVisible();
+  await expect(page.locator('#tab-panel-bans')).toBeHidden();
+});
+
 test('mehrere Server mit Nexus: Auswahl mit Hinweis, Links führen zum Ziel', async ({ page }) => {
   await dbQuery('INSERT INTO guild_settings (guild_id, setup_complete) VALUES (?, 1)', [SECOND_GUILD_ID]);
   await page.goto('/server/?goto=tickets');

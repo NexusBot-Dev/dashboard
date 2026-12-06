@@ -3,14 +3,20 @@
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { byId, createDashboardApi, readPageConfig, type ApiMessages } from '../dashboard-api';
 import { setupScrollFade } from '../scroll-fade';
+import { setupTabs } from '../tabs';
 
 interface ModerationConfig {
   guildId: string;
   i18n: ApiMessages & {
     confirmUnban: string;
     confirmRemoveTimeout: string;
+    confirmRemoveWarning: string;
+    confirmClearWarnings: string;
     entrySingular: string;
     entryPlural: string;
+    warnCountSingular: string;
+    warnCountPluralTemplate: string;
+    warnLastTemplate: string;
   };
 }
 
@@ -40,11 +46,36 @@ function refreshList(root: HTMLElement, key: string, i18n: ModerationConfig['i18
     if (matches) visibleCount++;
   });
 
-  const count = root.querySelector(`[data-count="${key}"]`);
-  if (count) count.textContent = `${items.length} ${items.length === 1 ? i18n.entrySingular : i18n.entryPlural}`;
+  // Eigene Bezeichnung (z. B. „Mitglieder“ bei den Verwarnungen) steht am Zähler, sonst „Einträge“
+  const count = root.querySelector<HTMLElement>(`[data-count="${key}"]`);
+  if (count) {
+    const singular = count.dataset.singular ?? i18n.entrySingular;
+    const plural = count.dataset.plural ?? i18n.entryPlural;
+    count.textContent = `${items.length} ${items.length === 1 ? singular : plural}`;
+  }
   // Leere Liste: „keine Bans“ statt „keine Treffer“
   root.querySelector(`[data-empty-list="${key}"]`)?.classList.toggle('hidden', items.length > 0);
   root.querySelector(`[data-empty-search="${key}"]`)?.classList.toggle('hidden', items.length === 0 || visibleCount > 0);
+}
+
+/**
+ * Nach dem Entfernen einer Verwarnung: Anzahl und „zuletzt …“ des Mitglieds neu setzen.
+ * Ohne verbleibende Verwarnung verschwindet das Mitglied aus der Liste.
+ */
+function refreshWarnedMember(root: HTMLElement, member: HTMLElement, i18n: ModerationConfig['i18n']) {
+  const items = Array.from(member.querySelectorAll<HTMLElement>('[data-warning]'));
+  if (items.length === 0) {
+    member.remove();
+  } else {
+    const countText = items.length === 1
+      ? i18n.warnCountSingular
+      : i18n.warnCountPluralTemplate.replace('{count}', String(items.length));
+    // Die Liste ist neueste zuerst sortiert — die erste verbleibende ist die letzte Verwarnung
+    const last = i18n.warnLastTemplate.replace('{date}', items[0].dataset.date ?? '');
+    const summary = member.querySelector('[data-warn-summary]');
+    if (summary) summary.textContent = `${countText} · ${last}`;
+  }
+  refreshList(root, 'warnings', i18n);
 }
 
 function setupModerationPage() {
@@ -57,8 +88,52 @@ function setupModerationPage() {
   const { guildId, i18n } = readPageConfig<ModerationConfig>(root);
   const api = createDashboardApi(guildId, i18n);
 
+  setupTabs(root);
+
   root.addEventListener('click', async (event) => {
     const target = event.target as HTMLElement;
+
+    // Verwarnungen eines Mitglieds auf- und zuklappen
+    const toggle = target.closest<HTMLButtonElement>('[data-warn-toggle]');
+    if (toggle) {
+      const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+      toggle.setAttribute('aria-expanded', String(expanded));
+      byId(toggle.getAttribute('aria-controls')!)?.classList.toggle('hidden', !expanded);
+      toggle.querySelector('[data-warn-chevron]')?.classList.toggle('rotate-180', expanded);
+      return;
+    }
+
+    const removeBtn = target.closest<HTMLButtonElement>('[data-remove-warning]');
+    if (removeBtn) {
+      if (!confirm(i18n.confirmRemoveWarning)) return;
+      removeBtn.disabled = true;
+      try {
+        await api.callModuleAction('moderation', 'remove-warning', { warning_id: removeBtn.dataset.removeWarning });
+        const member = removeBtn.closest<HTMLElement>('[data-warn-member]');
+        removeBtn.closest('[data-warning]')?.remove();
+        if (member) refreshWarnedMember(root, member, i18n);
+      } catch (err) {
+        alert(errorMessage(err));
+        removeBtn.disabled = false;
+      }
+      return;
+    }
+
+    const clearBtn = target.closest<HTMLButtonElement>('[data-clear-warnings]');
+    if (clearBtn) {
+      if (!confirm(i18n.confirmClearWarnings)) return;
+      clearBtn.disabled = true;
+      try {
+        await api.callModuleAction('moderation', 'clear-warnings', { user_id: clearBtn.dataset.clearWarnings });
+        clearBtn.closest('[data-warn-member]')?.remove();
+        refreshList(root, 'warnings', i18n);
+      } catch (err) {
+        alert(errorMessage(err));
+        clearBtn.disabled = false;
+      }
+      return;
+    }
+
     for (const { attr, action, confirmKey } of ROW_ACTIONS) {
       const btn = target.closest<HTMLButtonElement>(`[${attr}]`);
       if (!btn) continue;

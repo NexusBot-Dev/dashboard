@@ -226,6 +226,29 @@ export const defaultBotData = {
   },
   'moderation/unban': (body) => ({ user_id: body.user_id }),
   'moderation/remove-timeout': (body) => ({ user_id: body.user_id }),
+  // Neueste Verwarnung zuerst; Mitglieder nach ihrer letzten Verwarnung sortiert (wie der Bot)
+  'moderation/list-warnings': {
+    members: [
+      {
+        user_id: '700000000000000001', username: 'Wanda', avatar_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+        last_at: '2026-11-20T09:15:00+00:00',
+        warnings: [
+          { id: 12, reason: 'Spam in #general', moderator_id: '700000000000000010', moderator_name: 'ModMia', created_at: '2026-11-20T09:15:00+00:00' },
+          { id: 7, reason: 'Beleidigung', moderator_id: '700000000000000011', moderator_name: null, created_at: '2026-11-02T18:00:00+00:00' },
+        ],
+      },
+      {
+        user_id: '700000000000000002', username: 'Walter', avatar_url: null,
+        last_at: '2026-10-05T12:00:00+00:00',
+        warnings: [
+          { id: 3, reason: 'Werbung', moderator_id: '700000000000000010', moderator_name: 'ModMia', created_at: '2026-10-05T12:00:00+00:00' },
+        ],
+      },
+    ],
+    truncated: false, can_remove: true, can_clear: true,
+  },
+  'moderation/remove-warning': (body) => ({ warning_id: Number(body.warning_id), user_id: '700000000000000001' }),
+  'moderation/clear-warnings': (body) => ({ user_id: body.user_id, count: 2 }),
 
   'automod/status': {
     spam_enabled: true, mentions_enabled: false, keywords_enabled: true,

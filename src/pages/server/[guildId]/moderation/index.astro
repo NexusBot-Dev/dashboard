@@ -1,17 +1,23 @@
 ---
 import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import Badge from '../../../../components/Badge.astro';
+import Tabs from '../../../../components/Tabs.astro';
 import pool from '../../../../lib/db';
 import { callGuildAction } from '../../../../lib/botApi';
+import { intlLocale } from '../../../../i18n';
 
 const { guildId } = Astro.params;
 const t = Astro.locals.t;
+const lang = Astro.locals.lang;
 
 let guildName = `Server ${guildId}`;
 let guildIconUrl: string | null = null;
 // null = Liste konnte nicht geladen werden (z.B. fehlt dem Bot die Berechtigung „Mitglieder bannen“)
 let bans: { user_id: string; username: string; avatar_url: string | null; reason: string | null }[] | null = null;
 let timeouts: { user_id: string; username: string; avatar_url: string | null; until: string }[] | null = null;
+type Warning = { id: number; reason: string; moderator_id: string; moderator_name: string | null; created_at: string };
+type WarnedMember = { user_id: string; username: string | null; avatar_url: string | null; last_at: string; warnings: Warning[] };
+let warnings: { members: WarnedMember[]; truncated: boolean; can_remove: boolean; can_clear: boolean } | null = null;
 let premiumActive = false;
 
 async function getPremiumInfo(id: string) {
@@ -21,12 +27,18 @@ async function getPremiumInfo(id: string) {
   );
   return (rows as any[])[0] ?? null;
 }
+async function getTimezone(id: string): Promise<string> {
+  const [rows] = await pool.query(`SELECT timezone FROM guild_settings WHERE guild_id = ?`, [id]);
+  return (rows as any[])[0]?.timezone || 'Europe/Berlin';
+}
 // Einzeln auswerten: fällt eine Liste aus, wird die andere trotzdem angezeigt
-const [premium, info, bansResult, timeoutsResult] = await Promise.allSettled([
+const [premium, timezoneResult, info, bansResult, timeoutsResult, warningsResult] = await Promise.allSettled([
   getPremiumInfo(guildId!),
+  getTimezone(guildId!),
   callGuildAction(Astro, 'guild', 'info', guildId!),
   callGuildAction(Astro, 'moderation', 'list-bans', guildId!),
   callGuildAction(Astro, 'moderation', 'list-timeouts', guildId!),
+  callGuildAction(Astro, 'moderation', 'list-warnings', guildId!),
 ]);
 
 premiumActive = premium.status === 'fulfilled' && Boolean(premium.value);
@@ -36,10 +48,25 @@ if (info.status === 'fulfilled') {
 }
 if (bansResult.status === 'fulfilled') bans = bansResult.value.bans;
 if (timeoutsResult.status === 'fulfilled') timeouts = timeoutsResult.value.timeouts;
+if (warningsResult.status === 'fulfilled') warnings = warningsResult.value;
 // Hinweis oben nur, wenn der Bot wirklich nichts liefert — sonst steht der Fehler bei der Liste
-const botOnline = info.status === 'fulfilled' && (bans !== null || timeouts !== null);
+const botOnline = info.status === 'fulfilled' && (bans !== null || timeouts !== null || warnings !== null);
 
 const entryCount = (n: number) => `${n} ${n === 1 ? t('moderation.entry_singular') : t('moderation.entry_plural')}`;
+const memberCount = (n: number) => `${n} ${n === 1 ? t('moderation.warn_member_singular') : t('moderation.warn_member_plural')}`;
+
+// Zeitpunkte in der Server-Zeitzone (wie bei Giveaways und Embeds)
+const timezone = timezoneResult.status === 'fulfilled' ? timezoneResult.value : 'Europe/Berlin';
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleString(intlLocale(lang), {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: timezone,
+  });
+}
+// „3 Verwarnungen · zuletzt 01.11.2026, 12:10“ — gleiche Vorlage im Seiten-Skript nach dem Entfernen
+function warnSummary(count: number, lastIso: string) {
+  const countText = count === 1 ? t('moderation.warn_count_singular') : t('moderation.warn_count_plural', { count });
+  return `${countText} · ${t('moderation.warn_last', { date: formatDate(lastIso) })}`;
+}
 
 function formatRemaining(iso: string) {
   const diffMs = new Date(iso).getTime() - Date.now();
@@ -62,9 +89,20 @@ const i18n = {
   unexpectedResponseTemplate: t('moderation.unexpected_response'),
   confirmUnban: t('moderation.confirm_unban'),
   confirmRemoveTimeout: t('moderation.confirm_remove_timeout'),
+  confirmRemoveWarning: t('moderation.confirm_remove_warning'),
+  confirmClearWarnings: t('moderation.confirm_clear_warnings'),
   entrySingular: t('moderation.entry_singular'),
   entryPlural: t('moderation.entry_plural'),
+  warnCountSingular: t('moderation.warn_count_singular'),
+  warnCountPluralTemplate: t('moderation.warn_count_plural'),   // enthält "{count}"
+  warnLastTemplate: t('moderation.warn_last'),                  // enthält "{date}"
 };
+
+const tabs = [
+  { key: 'bans', label: t('moderation.tab_bans') },
+  { key: 'timeouts', label: t('moderation.tab_timeouts') },
+  { key: 'warnings', label: t('moderation.tab_warnings') },
+];
 
 // Liest src/scripts/pages/moderation.ts aus data-config
 const pageConfig = { guildId, i18n };
@@ -85,8 +123,11 @@ const pageConfig = { guildId, i18n };
       </div>
     )}
 
-    <!-- Bans -->
-    <section class="rounded-xl glass-panel p-6 mb-6">
+    <Tabs tabs={tabs} label={t('moderation.title')} />
+
+    <!-- ═══ Bans ═══ -->
+    <div role="tabpanel" id="tab-panel-bans" aria-labelledby="tab-bans" data-tab-panel="bans">
+    <section class="rounded-xl glass-panel p-6">
       <div class="flex items-center justify-between mb-5">
         <h2 class="text-base font-bold text-white">{t('moderation.banned_members_title')}</h2>
         {bans && <span class="text-sm text-slate-400" data-count="bans">{entryCount(bans.length)}</span>}
@@ -125,8 +166,10 @@ const pageConfig = { guildId, i18n };
       </div>
       <p class="text-sm text-slate-400 py-4 hidden" data-empty-search="bans">{t('moderation.no_search_results')}</p>
     </section>
+    </div>
 
-    <!-- Timeouts -->
+    <!-- ═══ Timeouts ═══ -->
+    <div role="tabpanel" id="tab-panel-timeouts" aria-labelledby="tab-timeouts" data-tab-panel="timeouts" class="hidden">
     <section class="rounded-xl glass-panel p-6">
       <div class="flex items-center justify-between mb-5">
         <h2 class="text-base font-bold text-white">{t('moderation.active_timeouts_title')}</h2>
@@ -166,6 +209,87 @@ const pageConfig = { guildId, i18n };
       </div>
       <p class="text-sm text-slate-400 py-4 hidden" data-empty-search="timeouts">{t('moderation.no_search_results')}</p>
     </section>
+    </div>
+
+    <!-- ═══ Verwarnungen ═══ -->
+    <div role="tabpanel" id="tab-panel-warnings" aria-labelledby="tab-warnings" data-tab-panel="warnings" class="hidden">
+    <section class="rounded-xl glass-panel p-6">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-base font-bold text-white">{t('moderation.warnings_title')}</h2>
+        {warnings && (
+          <span class="text-sm text-slate-400" data-count="warnings" data-singular={t('moderation.warn_member_singular')} data-plural={t('moderation.warn_member_plural')}>
+            {memberCount(warnings.members.length)}
+          </span>
+        )}
+      </div>
+
+      <div class:list={['relative mb-5', { hidden: !warnings }]}>
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd"></path>
+        </svg>
+        <input
+          type="text"
+          data-search="warnings"
+          placeholder={t('moderation.search_placeholder')}
+          class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+        />
+      </div>
+
+      {!warnings && <p class="text-sm text-amber-400 py-4">{t('moderation.list_unavailable')}</p>}
+      {warnings?.truncated && <p class="text-sm text-amber-400 mb-4" data-warn-truncated>{t('moderation.warn_truncated')}</p>}
+      <p class:list={['text-sm text-slate-400 py-4', { hidden: !warnings || warnings.members.length > 0 }]} data-empty-list="warnings">{t('moderation.no_warnings')}</p>
+      <div class="space-y-3" data-list="warnings">
+        {(warnings?.members ?? []).map((m) => (
+          <div class="rounded-lg border border-slate-800" data-search-value={`${m.username ?? ''} ${m.user_id}`.toLowerCase()} data-warn-member={m.user_id}>
+            <button
+              type="button"
+              data-warn-toggle
+              aria-expanded="false"
+              aria-controls={`warn-details-${m.user_id}`}
+              class="w-full flex items-center gap-4 p-3 text-left rounded-lg hover:bg-slate-800/40 transition-colors"
+            >
+              <img src={m.avatar_url || avatarFallback(m.user_id)} alt="" class="w-10 h-10 rounded-full flex-shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 min-w-0">
+                  <!-- Name hat Vorrang, die ID bekommt den restlichen Platz -->
+                  <span class="font-medium text-white truncate shrink-0 max-w-full">{m.username ?? t('moderation.warn_unknown_member')}</span>
+                  <span class="text-xs text-slate-400 font-mono truncate min-w-0">{m.user_id}</span>
+                </div>
+                <p class="text-sm text-slate-400" data-warn-summary>{warnSummary(m.warnings.length, m.last_at)}</p>
+              </div>
+              <svg class="h-5 w-5 text-slate-400 flex-shrink-0 transition-transform" data-warn-chevron viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 011.06 0L10 11.94l3.72-3.72a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.22 9.28a.75.75 0 010-1.06z" clip-rule="evenodd"></path>
+              </svg>
+            </button>
+            <div id={`warn-details-${m.user_id}`} class="hidden border-t border-slate-800 px-3 pb-3" data-warn-details>
+              <ul class="divide-y divide-slate-800">
+                {m.warnings.map((w) => (
+                  <li class="flex items-start gap-3 py-3" data-warning={w.id} data-date={formatDate(w.created_at)}>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm text-white break-words"><span class="font-mono text-slate-400 mr-1">#{w.id}</span>{w.reason}</p>
+                      <p class="text-xs text-slate-400 mt-1 break-words">
+                        {t('moderation.warn_by', { moderator: w.moderator_name ?? w.moderator_id })} · {formatDate(w.created_at)}
+                      </p>
+                    </div>
+                    {warnings!.can_remove && (
+                      <button type="button" data-remove-warning={w.id} class="flex-shrink-0 text-xs font-medium text-primary-400 hover:underline">{t('moderation.remove_warning_btn')}</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {warnings!.can_clear && (
+                <div class="pt-3 border-t border-slate-800 text-right">
+                  <button type="button" data-clear-warnings={m.user_id} class="text-xs font-medium text-red-400 hover:underline">{t('moderation.clear_warnings_btn')}</button>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p class="text-sm text-slate-400 py-4 hidden" data-empty-search="warnings">{t('moderation.no_search_results')}</p>
+      {warnings && <p class="text-xs text-slate-500 mt-4">{t('moderation.warn_leave_hint')}</p>}
+    </section>
+    </div>
   </div>
 </DashboardLayout>
 

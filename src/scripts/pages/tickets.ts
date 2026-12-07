@@ -5,9 +5,12 @@ import { renderDiscordMarkdown } from '../../lib/discordMarkdown';
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupTabs } from '../tabs';
+import { setupCategoryForms, setupFormEditor, type FormLimits, type FormsI18n } from '../ticket-forms';
 
 interface TicketsConfig {
   guildId: string;
+  formLimits: FormLimits | null;
+  fieldTypes: string[];
   i18n: ApiMessages & {
     saving: string;
     save: string;
@@ -22,6 +25,7 @@ interface TicketsConfig {
     alertPanelUpdated: string;
     alertImportLinkRequired: string;
     alertPanelImported: string;
+    forms: FormsI18n;
   };
 }
 
@@ -258,6 +262,8 @@ function setupTicketsPage() {
   setupImport(api, config.i18n);
   setupTimeouts(api, config.i18n);
   setupLogChannel(api, config.i18n);
+  setupFormEditor(api, config.i18n.forms, config.fieldTypes, config.formLimits);
+  setupCategoryForms(api);
 }
 
 // Feuert beim ersten Laden und nach jeder Navigation über den ClientRouter.

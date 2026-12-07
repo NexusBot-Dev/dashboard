@@ -90,7 +90,7 @@ export const defaultBotData = {
 
   'tickets/list-categories': {
     categories: [
-      { id: 1, name: 'Allgemein', role_ids: [ROLES[0].id], roles: [{ id: ROLES[0].id, name: 'Mods' }] },
+      { id: 1, name: 'Allgemein', role_ids: [ROLES[0].id], roles: [{ id: ROLES[0].id, name: 'Mods' }], form_id: 5 },
     ],
     limit_free: 2, limit_premium: 10, premium_active: false,
   },
@@ -118,6 +118,31 @@ export const defaultBotData = {
   'tickets/rename-category': (body) => ({ id: body.category_id, name: body.name }),
   'tickets/set-category-roles': (body) => ({ id: body.category_id, roles: [] }),
   'tickets/delete-category': (body) => ({ id: body.category_id }),
+  // Formulare: Grenzen wie im Bot (systems/ticket_forms.py)
+  'tickets/list-forms': {
+    forms: [{ id: 5, name: 'Bewerbung', title: 'Bewerbung als Mod', field_count: 2, category_ids: [1] }],
+    limit_free: 1, limit_premium: 10, premium_active: false,
+    field_types: ['short', 'paragraph', 'select', 'radio', 'checkboxes', 'checkbox', 'user', 'role', 'channel', 'file', 'text'],
+    limits: {
+      fields: 5, name: 100, title: 45, label: 45, description: 100, text: 1000, placeholder: 100,
+      option_label: 100, option_description: 100, answer_length: 1024,
+      option_count: { select: [1, 25], radio: [2, 10], checkboxes: [1, 10] },
+      max_values: { select: 25, checkboxes: 10, user: 25, role: 25, channel: 25, file: 10 },
+    },
+  },
+  'tickets/get-form': (body) => ({
+    id: body.form_id, name: 'Bewerbung', title: 'Bewerbung als Mod',
+    fields: [
+      { type: 'short', label: 'Ingame-Name', description: null, placeholder: 'z. B. Rusi', required: true,
+        min_length: null, max_length: 32, max_values: null, options: null },
+      { type: 'radio', label: 'Plattform', description: 'Wo spielst du?', placeholder: null, required: true,
+        min_length: null, max_length: null, max_values: null,
+        options: [{ label: 'PC', description: null }, { label: 'Konsole', description: null }] },
+    ],
+  }),
+  'tickets/save-form': (body) => ({ id: body.form_id ?? 6, name: body.name, title: body.title, fields: body.fields }),
+  'tickets/delete-form': (body) => ({ id: body.form_id }),
+  'tickets/set-category-form': (body) => ({ category_id: body.category_id, form_id: body.form_id }),
   'tickets/set-timeouts': (body) => ({
     closure_timeout_hours: body.closure_timeout_hours ?? 24,
     deletion_delay_hours: body.deletion_delay_hours ?? 48,

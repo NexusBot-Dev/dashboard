@@ -14,7 +14,12 @@ const t = Astro.locals.t;
 
 type Channel = { id: string; name: string };
 type Role = { id: string; name: string };
-type Category = { id: number; name: string; role_ids: string[]; roles: Role[] };
+type Category = { id: number; name: string; role_ids: string[]; roles: Role[]; form_id?: number | null };
+type FormSummary = { id: number; name: string; title: string; field_count: number; category_ids: number[] };
+type FormsResult = {
+  forms: FormSummary[]; limit_free: number; limit_premium: number; premium_active: boolean;
+  field_types: string[]; limits: Record<string, unknown>;
+};
 type OpenTicket = { id: number; ticket_number: number; status: string; category_name: string; user_tag: string; channel_id: string };
 
 // Modul-Status und Log-Channel kommen direkt aus der DB — so funktioniert die Anzeige auch bei offline Bot
@@ -42,7 +47,16 @@ async function loadBotData() {
   }
 }
 
-const [guildRow, botData] = await Promise.all([getGuildRow(guildId!), loadBotData()]);
+// Formulare getrennt laden: Fehlt die Aktion (älterer Bot), bleibt der Rest der Seite nutzbar
+async function loadForms(): Promise<FormsResult | null> {
+  try {
+    return await callGuildAction(Astro, 'tickets', 'list-forms', guildId!);
+  } catch {
+    return null;
+  }
+}
+
+const [guildRow, botData, formsResult] = await Promise.all([getGuildRow(guildId!), loadBotData(), loadForms()]);
 
 if (!guildRow) {
   return Astro.redirect('/server');
@@ -68,6 +82,17 @@ const limitFree: number = botData?.catResult.limit_free ?? 2;
 const limitPremium: number = botData?.catResult.limit_premium ?? 10;
 const premiumActive: boolean = botData?.catResult.premium_active ?? false;
 const limit = premiumActive ? limitPremium : limitFree;
+
+// Formulare (list-forms)
+const forms: FormSummary[] = formsResult?.forms ?? [];
+const formsAvailable = botOnline && formsResult !== null;
+const formLimitFree: number = formsResult?.limit_free ?? 1;
+const formLimitPremium: number = formsResult?.limit_premium ?? 10;
+const formsPremium: boolean = formsResult?.premium_active ?? premiumActive;
+const formLimit = formsPremium ? formLimitPremium : formLimitFree;
+const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
+const fieldTypes: string[] = formsResult?.field_types ?? [];
+const fieldTypeLabels = Object.fromEntries(fieldTypes.map((type) => [type, t(`tickets.forms.types.${type}`)]));
 
 // Panel & Fristen (get-settings)
 const ts = botData?.settingsResult ?? null;
@@ -105,6 +130,7 @@ const tabs = [
   { key: 'overview', label: t('tickets.tab_overview') },
   { key: 'panel', label: t('tickets.tab_panel') },
   { key: 'categories', label: t('tickets.tab_categories') },
+  { key: 'forms', label: t('tickets.tab_forms') },
   { key: 'settings', label: t('tickets.tab_settings') },
 ];
 
@@ -127,6 +153,42 @@ const i18n = {
   alertPanelUpdated: t('tickets.alert_panel_updated'),
   alertImportLinkRequired: t('tickets.alert_import_link_required'),
   alertPanelImported: t('tickets.alert_panel_imported'),
+  forms: {
+    editorAddTitle: t('tickets.forms.editor_add_title'),
+    editorEditTitle: t('tickets.forms.editor_edit_title'),
+    fieldsLabelTemplate: t('tickets.forms.fields_label'),          // {count}, {max}
+    fieldNumberTemplate: t('tickets.forms.field_number'),          // {n}
+    typeLabel: t('tickets.forms.type_label'),
+    questionLabel: t('tickets.forms.question_label'),
+    helpLabel: t('tickets.forms.help_label'),
+    infoTextLabel: t('tickets.forms.info_text_label'),
+    placeholderLabel: t('tickets.forms.placeholder_label'),
+    required: t('tickets.forms.required'),
+    checkboxNote: t('tickets.forms.checkbox_note'),
+    minLength: t('tickets.forms.min_length'),
+    maxLength: t('tickets.forms.max_length'),
+    maxValues: t('tickets.forms.max_values'),
+    maxFiles: t('tickets.forms.max_files'),
+    optionsLabelTemplate: t('tickets.forms.options_label'),        // {min}, {max}
+    optionPlaceholder: t('tickets.forms.option_placeholder'),
+    optionDescriptionPlaceholder: t('tickets.forms.option_description_placeholder'),
+    addOption: t('tickets.forms.add_option'),
+    moveUp: t('tickets.forms.move_up'),
+    moveDown: t('tickets.forms.move_down'),
+    removeField: t('tickets.forms.remove_field'),
+    removeOption: t('tickets.forms.remove_option'),
+    filesNote: t('tickets.forms.files_note'),
+    previewSubmit: t('tickets.forms.preview_submit'),
+    previewCancel: t('tickets.forms.preview_cancel'),
+    previewUpload: t('tickets.forms.preview_upload'),
+    previewPickOption: t('tickets.forms.preview_pick_option'),
+    previewPickUser: t('tickets.forms.preview_pick_user'),
+    previewPickRole: t('tickets.forms.preview_pick_role'),
+    previewPickChannel: t('tickets.forms.preview_pick_channel'),
+    confirmDelete: t('tickets.forms.confirm_delete'),
+    alertNameTitleRequired: t('tickets.forms.alert_name_title_required'),
+    types: fieldTypeLabels,
+  },
 };
 ---
 
@@ -142,7 +204,7 @@ const i18n = {
   )}
 
 
-  <div id="tickets-tabs" data-config={JSON.stringify({ guildId, i18n })}>
+  <div id="tickets-tabs" data-config={JSON.stringify({ guildId, i18n, formLimits: formsResult?.limits ?? null, fieldTypes })}>
     <Tabs tabs={tabs} label={t('tickets.title')} />
 
     <!-- ═══ Übersicht ═══ -->
@@ -284,6 +346,15 @@ const i18n = {
               <p class="mt-1 text-xs text-slate-400">
                 {cat.roles.length > 0 ? t('tickets.access_prefix', { names: cat.roles.map((r) => r.name).join(', ') }) : t('tickets.admins_only')}
               </p>
+              {formsAvailable && (
+                <div class="mt-2 flex items-center gap-2">
+                  <label for={`category-form-${cat.id}`} class="text-xs text-slate-400">{t('tickets.category_form_label')}</label>
+                  <select id={`category-form-${cat.id}`} data-category-form={cat.id} data-initial={String(cat.form_id ?? '')} class="px-2 py-1 rounded-lg border border-slate-700 bg-slate-900 text-white text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
+                    <option value="" selected={!cat.form_id}>{t('tickets.category_form_default')}</option>
+                    {forms.map((f) => <option value={String(f.id)} selected={f.id === cat.form_id}>{f.name}</option>)}
+                  </select>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -311,6 +382,79 @@ const i18n = {
             <button id="cancel-category-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-colors">{t('common.cancel')}</button>
           </div>
           <p class="mt-2 text-xs text-slate-400">{t('tickets.category_form_note')}</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ═══ Formulare ═══ -->
+    <div role="tabpanel" id="tab-panel-forms" aria-labelledby="tab-forms" data-tab-panel="forms" class="hidden">
+      <section class="rounded-xl glass-panel p-6">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-base font-bold text-white">{t('tickets.forms.title')}</h2>
+          <button id="add-form-btn" type="button" disabled={!formsAvailable || forms.length >= formLimit} class="px-3 py-1.5 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+            + {t('common.create')}
+          </button>
+        </div>
+        <p class="text-sm text-slate-400 mb-2">{t('tickets.forms.desc')}</p>
+        <p class="text-sm text-slate-400 mb-5">
+          {t('tickets.forms.count', { count: forms.length, limit: formLimit })}
+          {!formsPremium && forms.length >= formLimitFree && (
+            <span class="ml-1">— <Badge variant="primary">Premium</Badge> {t('tickets.forms.premium_hint', { max: formLimitPremium })}</span>
+          )}
+        </p>
+
+        <div id="forms-list" class="space-y-2">
+          {forms.map((form) => (
+            <div class="p-3 rounded-lg border border-slate-800" data-form-row={form.id}>
+              <div class="flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <span class="text-sm font-medium text-white">{form.name}</span>
+                  <span class="ml-2 text-xs text-slate-400">{form.field_count === 1 ? t('tickets.forms.field_one') : t('tickets.forms.field_many', { count: form.field_count })}</span>
+                </div>
+                <div class="flex items-center gap-3 flex-shrink-0">
+                  <button type="button" data-edit-form={form.id} disabled={!formsAvailable} class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline disabled:opacity-50">{t('common.edit')}</button>
+                  <button type="button" data-remove-form={form.id} disabled={!formsAvailable} class="text-xs font-medium text-red-400 hover:underline disabled:opacity-50">{t('common.delete')}</button>
+                </div>
+              </div>
+              <p class="mt-1 text-xs text-slate-400">
+                {form.category_ids.length > 0
+                  ? t('tickets.forms.used_by', { names: form.category_ids.map((id) => categoryNames.get(id) ?? `#${id}`).join(', ') })
+                  : t('tickets.forms.unused')}
+              </p>
+            </div>
+          ))}
+        </div>
+        {forms.length === 0 && <p class="text-sm text-slate-400 py-4">{t('tickets.forms.none')}</p>}
+
+        <div id="form-editor" class="hidden mt-4 pt-4 border-t border-slate-800">
+          <p id="form-editor-title" class="text-sm font-semibold text-white mb-3">{t('tickets.forms.editor_add_title')}</p>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="min-w-0">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <div>
+                  <label for="form-name-input" class={labelClass}>{t('tickets.forms.name_label')}</label>
+                  <input type="text" id="form-name-input" maxlength="100" placeholder={t('tickets.forms.name_placeholder')} class={inputClass} />
+                </div>
+                <div>
+                  <label for="form-title-input" class={labelClass}>{t('tickets.forms.window_title_label')}</label>
+                  <input type="text" id="form-title-input" maxlength="45" placeholder={t('tickets.forms.window_title_placeholder')} class={inputClass} />
+                </div>
+              </div>
+              <p id="form-fields-label" class={labelClass}></p>
+              <div id="form-fields" class="space-y-3 mb-3"></div>
+              <button id="add-field-btn" type="button" class="px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-700 text-slate-300 hover:text-white hover:border-slate-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                {t('tickets.forms.add_field')}
+              </button>
+            </div>
+            <div class="min-w-0">
+              <p class={labelClass}>{t('tickets.forms.preview_label')}</p>
+              <div id="form-preview" class="rounded-lg bg-slate-800/60 border border-slate-700 p-4"></div>
+            </div>
+          </div>
+          <div class="flex gap-2 mt-4">
+            <button id="save-form-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-40">{t('common.save')}</button>
+            <button id="cancel-form-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-colors">{t('common.cancel')}</button>
+          </div>
         </div>
       </section>
     </div>

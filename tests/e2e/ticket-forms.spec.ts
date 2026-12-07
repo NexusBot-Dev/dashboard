@@ -71,6 +71,7 @@ const PREMIUM_FORMS = { 'tickets/list-forms': { data: {
     option_label: 100, option_description: 100, answer_length: 1024,
     option_count: { select: [1, 25], radio: [2, 10], checkboxes: [1, 10] },
     max_values: { select: 25, checkboxes: 10, user: 25, role: 25, channel: 25, file: 10 },
+    files_total: 10, file_types: 10, file_type_groups: ['image', 'video', 'audio'],
   },
 } } };
 
@@ -191,6 +192,86 @@ test.describe('Editor', () => {
     await expect(preview(page)).toContainText('<b>fett</b>');
     await expect(preview(page).locator('img, b')).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined();
+  });
+});
+
+test.describe('Datei-Upload', () => {
+  test.beforeEach(async () => {
+    await resetBot(PREMIUM_FORMS);
+  });
+
+  test('Dateitypen wählen: Gruppen und eigene Endungen', async ({ page }) => {
+    await openNewForm(page);
+    await page.locator('#form-name-input').fill('Bug');
+    await page.locator('#form-title-input').fill('Fehler melden');
+    await field(page, 0).locator('[data-field-type]').selectOption('file');
+    await field(page, 0).getByLabel(t('tickets.forms.question_label')).fill('Screenshot');
+    await expect(field(page, 0).getByText(t('tickets.forms.files_total_note', { max: 10 }), { exact: false })).toBeVisible();
+
+    // Ohne Auswahl: alles erlaubt, kein Hinweis in der Vorschau
+    await expect(preview(page).getByText(t('tickets.forms.preview_allowed', { types: '' }).trim(), { exact: false })).toHaveCount(0);
+
+    await field(page, 0).locator('[data-file-group="0:image"]').check();
+    await field(page, 0).locator('[data-file-group="0:video"]').check();
+    await field(page, 0).locator('[data-file-extensions="0"]').fill('.pdf, txt');
+    await field(page, 0).locator('[data-file-group="0:video"]').uncheck();
+    const allowed = [t('tickets.forms.file_group_image'), '.pdf', 'txt'].join(', ');
+    await expect(preview(page)).toContainText(t('tickets.forms.preview_allowed', { types: allowed }));
+
+    await page.locator('#save-form-btn').click();
+    const body = await waitForBotCall('tickets/save-form');
+    expect(body.fields[0]).toMatchObject({ type: 'file', label: 'Screenshot', file_types: ['image', '.pdf', 'txt'] });
+  });
+
+  test('ohne Auswahl wird null gesendet, ein anderer Typ verwirft die Dateitypen', async ({ page }) => {
+    await openNewForm(page);
+    await page.locator('#form-name-input').fill('A');
+    await page.locator('#form-title-input').fill('B');
+    await field(page, 0).locator('[data-field-type]').selectOption('file');
+    await field(page, 0).getByLabel(t('tickets.forms.question_label')).fill('Datei');
+    await page.locator('#add-field-btn').click();
+    await field(page, 1).locator('[data-field-type]').selectOption('file');
+    await field(page, 1).getByLabel(t('tickets.forms.question_label')).fill('Kurz');
+    await field(page, 1).locator('[data-file-group="1:audio"]').check();
+    await field(page, 1).locator('[data-field-type]').selectOption('short');
+    await expect(field(page, 1).locator('[data-file-group]')).toHaveCount(0);
+    await field(page, 1).locator('[data-field-type]').selectOption('file');
+    await expect(field(page, 1).locator('[data-file-group="1:audio"]')).not.toBeChecked();
+    await field(page, 1).locator('[data-field-type]').selectOption('short');
+
+    await page.locator('#save-form-btn').click();
+    const body = await waitForBotCall('tickets/save-form');
+    expect(body.fields[0].file_types).toBeNull();
+    expect(body.fields[1]).not.toHaveProperty('file_types');
+  });
+
+  test('bestehende Dateitypen sind vorbefüllt', async ({ page }) => {
+    await resetBot({ ...PREMIUM_FORMS, 'tickets/get-form': { data: {
+      id: 5, name: 'Bewerbung', title: 'Bewerbung als Mod',
+      fields: [{ type: 'file', label: 'Nachweis', description: null, placeholder: null, required: true,
+        min_length: null, max_length: null, max_values: 2, options: null, file_types: ['video', '.pdf', '.log'] }],
+    } } });
+    await page.goto(guildPath('tickets/#forms'));
+    await page.locator('[data-edit-form="5"]').click();
+    await expect(field(page, 0).locator('[data-file-group="0:video"]')).toBeChecked();
+    await expect(field(page, 0).locator('[data-file-group="0:image"]')).not.toBeChecked();
+    await expect(field(page, 0).locator('[data-file-extensions="0"]')).toHaveValue('.pdf, .log');
+    await page.locator('#save-form-btn').click();
+    const body = await waitForBotCall('tickets/save-form');
+    expect(body.fields[0]).toMatchObject({ max_values: 2, file_types: ['video', '.pdf', '.log'] });
+  });
+
+  test('älterer Bot ohne Dateitypen: Formular lässt sich trotzdem bearbeiten', async ({ page }) => {
+    await resetBot({ ...PREMIUM_FORMS, 'tickets/get-form': { data: {
+      id: 5, name: 'Alt', title: 'Alt',
+      fields: [{ type: 'file', label: 'Datei', description: null, placeholder: null, required: false,
+        min_length: null, max_length: null, max_values: 1, options: null }],
+    } } });
+    await page.goto(guildPath('tickets/#forms'));
+    await page.locator('[data-edit-form="5"]').click();
+    await expect(field(page, 0).locator('[data-file-group="0:image"]')).not.toBeChecked();
+    await page.locator('#save-form-btn').click();
+    expect((await waitForBotCall('tickets/save-form')).fields[0].file_types).toBeNull();
   });
 });
 

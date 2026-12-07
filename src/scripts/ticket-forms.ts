@@ -30,6 +30,13 @@ export interface FormsI18n {
   removeField: string;
   removeOption: string;
   filesNote: string;
+  fileTypesLabel: string;
+  fileTypesHintTemplate: string;   // {max}
+  fileGroups: Record<string, string>;
+  fileExtensionsLabel: string;
+  fileExtensionsPlaceholder: string;
+  filesTotalNoteTemplate: string;  // {max}
+  previewAllowedTemplate: string;  // {types}
   previewSubmit: string;
   previewCancel: string;
   previewUpload: string;
@@ -53,6 +60,9 @@ export interface FormLimits {
   answer_length: number;
   option_count: Record<string, [number, number]>;
   max_values: Record<string, number>;
+  files_total?: number;            // ältere Bots ohne Dateityp-Filter liefern diese drei nicht
+  file_types?: number;
+  file_type_groups?: string[];
 }
 
 type Option = { label: string; description: string | null };
@@ -66,6 +76,7 @@ interface Field {
   max_length: number | null;
   max_values: number | null;
   options: Option[] | null;
+  file_types: string[] | null;     // Gruppen (image, video, audio) und Endungen (.pdf); null: alle
 }
 interface FormData { id?: number; name: string; title: string; fields: Field[] }
 
@@ -75,6 +86,7 @@ const DEFAULT_LIMITS: FormLimits = {
   option_description: 100, answer_length: 1024,
   option_count: { select: [1, 25], radio: [2, 10], checkboxes: [1, 10] },
   max_values: { select: 25, checkboxes: 10, user: 25, role: 25, channel: 25, file: 10 },
+  files_total: 10, file_types: 10, file_type_groups: ['image', 'video', 'audio'],
 };
 
 const TEXT_TYPES = ['short', 'paragraph'];
@@ -103,7 +115,7 @@ const uid = (prefix: string) => `${prefix}-${++nextUid}`;
 function newField(type = 'short'): Field {
   const field: Field = {
     type, label: '', description: null, placeholder: null, required: true,
-    min_length: null, max_length: null, max_values: null, options: null,
+    min_length: null, max_length: null, max_values: null, options: null, file_types: null,
   };
   return withType(field, type);
 }
@@ -119,6 +131,7 @@ function withType(field: Field, type: string): Field {
     next.options = null;
   }
   next.max_values = type in DEFAULT_LIMITS.max_values ? (field.max_values ?? 1) : null;
+  next.file_types = type === 'file' ? (field.file_types ?? null) : null;
   if (type === 'checkbox') next.required = false;
   if (type === 'text') { next.label = ''; next.required = false; }
   return next;
@@ -137,6 +150,7 @@ function toPayload(field: Field): Record<string, unknown> {
     out.options = (field.options ?? []).map((o) => ({ label: o.label.trim(), description: text(o.description) }));
   }
   if (field.max_values !== null && field.type !== 'radio') out.max_values = field.max_values;
+  if (field.type === 'file') out.file_types = field.file_types && field.file_types.length ? field.file_types : null;
   return out;
 }
 
@@ -182,6 +196,10 @@ function renderPreview(target: HTMLElement, form: FormData, i18n: FormsI18n) {
       block.append(el('div', box, text));
     } else if (field.type === 'file') {
       block.append(el('div', 'rounded border border-dashed border-slate-600 px-3 py-3 text-center text-sm text-slate-400', i18n.previewUpload));
+      if (field.file_types?.length) {
+        const types = field.file_types.map((type) => i18n.fileGroups[type] ?? type).join(', ');
+        block.append(el('p', 'text-xs text-slate-500 mt-1 break-words', fill(i18n.previewAllowedTemplate, { types })));
+      }
     }
     target.append(block);
   });
@@ -280,6 +298,46 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
     return wrap;
   }
 
+  /** Erlaubte Dateitypen: Häkchen für Discords Gruppen, dazu eigene Endungen (Komma oder Leerzeichen getrennt).
+   *  Bereinigt und begrenzt wird im Bot; hier nur so übernommen, wie es eingegeben wurde. */
+  function renderFileTypes(field: Field, index: number) {
+    const groups = limits.file_type_groups ?? DEFAULT_LIMITS.file_type_groups!;
+    const chosen = () => field.file_types ?? [];
+    const extensions = () => chosen().filter((type) => !groups.includes(type));
+    const update = (nextGroups: string[], nextExtensions: string[]) => {
+      const all = [...nextGroups, ...nextExtensions];
+      field.file_types = all.length ? all : null;
+      updatePreview();
+    };
+
+    const wrap = el('div', 'space-y-2');
+    wrap.append(el('p', LABEL, i18n.fileTypesLabel));
+    const boxes = el('div', 'flex flex-wrap gap-4');
+    for (const group of groups) {
+      const label = el('label', 'flex items-center gap-2 text-sm text-slate-300 cursor-pointer');
+      const box = el('input', 'accent-primary-600');
+      box.type = 'checkbox';
+      box.checked = chosen().includes(group);
+      box.dataset.fileGroup = `${index}:${group}`;
+      box.addEventListener('change', () => {
+        const current = groups.filter((g) => (g === group ? box.checked : chosen().includes(g)));
+        update(current, extensions());
+      });
+      label.append(box, document.createTextNode(i18n.fileGroups[group] ?? group));
+      boxes.append(label);
+    }
+    wrap.append(boxes);
+
+    const extInput = input(extensions().join(', '), 200, (value) => {
+      const parts = value.split(/[\s,;]+/).filter(Boolean);
+      update(groups.filter((g) => chosen().includes(g)), parts);
+    }, i18n.fileExtensionsPlaceholder);
+    extInput.dataset.fileExtensions = String(index);
+    wrap.append(labelled(i18n.fileExtensionsLabel, extInput));
+    wrap.append(el('p', 'text-xs text-slate-500', fill(i18n.fileTypesHintTemplate, { max: limits.file_types ?? 10 })));
+    return wrap;
+  }
+
   function renderField(field: Field, index: number) {
     const card = el('div', 'rounded-lg border border-slate-800 p-3 space-y-3');
     card.dataset.formField = String(index);
@@ -369,7 +427,10 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
       label.append(box, document.createTextNode(i18n.required));
       card.append(label);
     }
-    if (field.type === 'file') card.append(el('p', 'text-xs text-slate-400', i18n.filesNote));
+    if (field.type === 'file') {
+      card.append(renderFileTypes(field, index));
+      card.append(el('p', 'text-xs text-slate-400', `${i18n.filesNote} ${fill(i18n.filesTotalNoteTemplate, { max: limits.files_total ?? 10 })}`));
+    }
     return card;
   }
 
@@ -382,7 +443,11 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
 
   function open(data: FormData | null) {
     form = data
-      ? { ...data, fields: data.fields.map((f) => ({ ...f, options: f.options ? f.options.map((o) => ({ ...o })) : null })) }
+      ? { ...data, fields: data.fields.map((f) => ({
+        ...f,
+        options: f.options ? f.options.map((o) => ({ ...o })) : null,
+        file_types: f.file_types ? [...f.file_types] : null,   // ältere Bots: Feld fehlt
+      })) }
       : { name: '', title: '', fields: [newField()] };
     editorTitle.textContent = data ? i18n.editorEditTitle : i18n.editorAddTitle;
     nameInput.value = form.name;

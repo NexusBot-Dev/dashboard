@@ -128,6 +128,7 @@ export const defaultBotData = {
       option_label: 100, option_description: 100, answer_length: 1024,
       option_count: { select: [1, 25], radio: [2, 10], checkboxes: [1, 10] },
       max_values: { select: 25, checkboxes: 10, user: 25, role: 25, channel: 25, file: 10 },
+      files_total: 10, file_types: 10, file_type_groups: ['image', 'video', 'audio'],
     },
   },
   'tickets/get-form': (body) => ({

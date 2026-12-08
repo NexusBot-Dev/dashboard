@@ -1,30 +1,24 @@
 // Browser-Logik der Ticket-Seite (/server/<id>/tickets/).
 // Gebündeltes Modul: läuft einmal pro Seitenladen; bei Navigation über den ClientRouter
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
-import { renderDiscordMarkdown } from '../../lib/discordMarkdown';
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupTabs } from '../tabs';
 import { setupCategoryForms, setupFormEditor, type FormLimits, type FormsI18n } from '../ticket-forms';
+import { setupTicketPanels, type PanelInfo, type PanelsI18n } from '../ticket-panels';
 
 interface TicketsConfig {
   guildId: string;
   formLimits: FormLimits | null;
   fieldTypes: string[];
-  i18n: ApiMessages & {
+  panels: PanelInfo[];
+  i18n: ApiMessages & PanelsI18n & {
     saving: string;
     save: string;
     categoryFormAddTitle: string;
     categoryFormEditTitle: string;
     alertNameRequired: string;
     confirmDeleteCategory: string;
-    alertTitleDescRequired: string;
-    confirmPostPanelTemplate: string; // enthält "{channel}"
-    confirmMovePanelTemplate: string; // enthält "{channel}"
-    alertPanelPosted: string;
-    alertPanelUpdated: string;
-    alertImportLinkRequired: string;
-    alertPanelImported: string;
     forms: FormsI18n;
   };
 }
@@ -32,21 +26,11 @@ interface TicketsConfig {
 type I18n = TicketsConfig['i18n'];
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-// ─── Live-Vorschau der Panel-Beschreibung ────────────────────────────────────
-function setupPreview() {
-  const textarea = byId<HTMLTextAreaElement>('tickets-textarea');
-  const previewEl = byId('tickets-preview');
-  if (!textarea || !previewEl || textarea.dataset.previewBound === 'true') return;
-  textarea.dataset.previewBound = 'true';
-  textarea.addEventListener('input', () => {
-    const val = textarea.value.trim();
-    previewEl.innerHTML = val ? renderDiscordMarkdown(val) : '—';
-  });
-}
-
 // ─── Kategorien ──────────────────────────────────────────────────────────────
 // Nach jeder Änderung wird neu geladen: Zähler, Limit und Panel-Hinweise kommen so immer
 // frisch vom Server, und es gibt keinen selbst gebauten HTML-Code mit Nutzereingaben.
+// Die Panel-Auswahl im Formular gibt es nur bei mehr als einem Panel; sie gilt nur für neue
+// Kategorien (bestehende wechseln das Panel über ihre eigene Auswahl in der Liste).
 function setupCategories(api: DashboardApi, i18n: I18n) {
   const addBtn = byId<HTMLButtonElement>('add-category-btn');
   const form = byId('category-form');
@@ -58,6 +42,8 @@ function setupCategories(api: DashboardApi, i18n: I18n) {
   const confirmBtn = byId<HTMLButtonElement>('confirm-category-btn')!;
   const cancelBtn = byId<HTMLButtonElement>('cancel-category-btn')!;
   const list = byId('categories-list')!;
+  const panelField = byId('category-panel-field');
+  const panelSelect = byId<HTMLSelectElement>('category-panel-select');
   const roleCheckboxes = () => Array.from(form.querySelectorAll<HTMLInputElement>('[data-role-checkbox]'));
 
   let editingId: string | null = null;
@@ -70,6 +56,8 @@ function setupCategories(api: DashboardApi, i18n: I18n) {
     nameInput.value = editingName;
     const checkedIds: string[] = row ? JSON.parse(row.dataset.roleIds || '[]') : [];
     roleCheckboxes().forEach((cb) => { cb.checked = checkedIds.includes(cb.value); });
+    panelField?.classList.toggle('hidden', Boolean(row));
+    if (panelSelect) panelSelect.selectedIndex = 0;
     form!.classList.remove('hidden');
     nameInput.focus();
   }
@@ -109,77 +97,14 @@ function setupCategories(api: DashboardApi, i18n: I18n) {
         if (name !== editingName) await api.callModuleAction('tickets', 'rename-category', { category_id: id, name });
         await api.callModuleAction('tickets', 'set-category-roles', { category_id: id, role_ids: roleIds });
       } else {
-        await api.callModuleAction('tickets', 'create-category', { name, role_ids: roleIds });
+        const body: Record<string, unknown> = { name, role_ids: roleIds };
+        if (panelSelect?.value) body.panel_id = Number(panelSelect.value);
+        await api.callModuleAction('tickets', 'create-category', body);
       }
       location.reload();
     } catch (err) {
       alert(errorMessage(err));
       confirmBtn.disabled = false;
-    }
-  });
-}
-
-// ─── Panel ───────────────────────────────────────────────────────────────────
-function setupPanel(api: DashboardApi, i18n: I18n) {
-  const btn = byId<HTMLButtonElement>('post-panel-btn');
-  const form = byId('panel-form');
-  if (!btn || !form || btn.dataset.bound === 'true') return;
-  btn.dataset.bound = 'true';
-
-  const channelSelect = byId<HTMLSelectElement>('panel-channel-select');
-  const titleInput = byId<HTMLInputElement>('panel-title-input')!;
-  const descInput = byId<HTMLTextAreaElement>('tickets-textarea')!;
-  const modeSelect = byId<HTMLSelectElement>('panel-mode-select');
-
-  btn.addEventListener('click', async () => {
-    const title = titleInput.value.trim();
-    const description = descInput.value.trim();
-    if (!title || !description) { alert(i18n.alertTitleDescRequired); return; }
-
-    const hasPanel = form.dataset.hasPanel === 'true';
-    const currentChannel = form.dataset.panelChannelId || '';
-    const selected = channelSelect ? channelSelect.value : '';
-    const option = channelSelect ? channelSelect.selectedOptions[0] : null;
-    const channelName = option?.textContent?.replace('#', '') ?? '';
-
-    if (!hasPanel) {
-      if (!confirm(i18n.confirmPostPanelTemplate.replace('{channel}', () => channelName))) return;
-    } else if (selected && currentChannel && selected !== currentChannel) {
-      if (!confirm(i18n.confirmMovePanelTemplate.replace('{channel}', () => channelName))) return;
-    }
-
-    btn.disabled = true;
-    try {
-      const body: Record<string, unknown> = { title, description };
-      if (selected) body.channel_id = selected;
-      if (modeSelect) body.panel_mode = modeSelect.value;
-      const result = await api.callModuleAction<{ edited: boolean }>('tickets', 'post-panel', body);
-      alert(result.edited ? i18n.alertPanelUpdated : i18n.alertPanelPosted);
-      location.reload();
-    } catch (err) {
-      alert(errorMessage(err));
-      btn.disabled = false;
-    }
-  });
-}
-
-function setupImport(api: DashboardApi, i18n: I18n) {
-  const btn = byId<HTMLButtonElement>('import-panel-btn');
-  const input = byId<HTMLInputElement>('import-panel-input');
-  if (!btn || !input || btn.dataset.bound === 'true') return;
-  btn.dataset.bound = 'true';
-
-  btn.addEventListener('click', async () => {
-    const link = input.value.trim();
-    if (!link) { alert(i18n.alertImportLinkRequired); return; }
-    btn.disabled = true;
-    try {
-      await api.callModuleAction('tickets', 'import-panel', { link });
-      alert(i18n.alertPanelImported);
-      location.reload();
-    } catch (err) {
-      alert(errorMessage(err));
-      btn.disabled = false;
     }
   });
 }
@@ -256,10 +181,8 @@ function setupTicketsPage() {
 
   setupTabs(root);
   setupMarkdownToolbars();
-  setupPreview();
   setupCategories(api, config.i18n);
-  setupPanel(api, config.i18n);
-  setupImport(api, config.i18n);
+  setupTicketPanels(api, config.i18n, config.panels ?? []);
   setupTimeouts(api, config.i18n);
   setupLogChannel(api, config.i18n);
   setupFormEditor(api, config.i18n.forms, config.fieldTypes, config.formLimits);

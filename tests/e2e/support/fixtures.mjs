@@ -90,7 +90,7 @@ export const defaultBotData = {
 
   'tickets/list-categories': {
     categories: [
-      { id: 1, name: 'Allgemein', role_ids: [ROLES[0].id], roles: [{ id: ROLES[0].id, name: 'Mods' }], form_id: 5 },
+      { id: 1, name: 'Allgemein', role_ids: [ROLES[0].id], roles: [{ id: ROLES[0].id, name: 'Mods' }], form_id: 5, panel_id: 3 },
     ],
     limit_free: 2, limit_premium: 10, premium_active: false,
   },
@@ -101,19 +101,35 @@ export const defaultBotData = {
     ],
   },
   'tickets/get-settings': {
-    panel_channel_id: CHANNELS[0].id,
-    panel_message_id: '900000000000000001',
-    panel_title: '🎫 Support',
-    panel_description: 'Hallo **Welt**',
-    panel_mode: 'buttons',
     closure_timeout_hours: 24,
     deletion_delay_hours: 48,
     closure_options: [12, 24, 48],
     deletion_options: [24, 48, 168],
   },
 
-  'tickets/post-panel': (body) => ({ channel_id: body.channel_id ?? CHANNELS[0].id, message_id: '900000000000000002', edited: true }),
-  'tickets/import-panel': { channel_id: CHANNELS[0].id, message_id: '900000000000000003', title: 'Alt', description: 'Altes Panel' },
+  // Panels: ein gepostetes Panel mit der Kategorie „Allgemein“; Grenzen wie im Bot (db_ticket_panels.py)
+  'tickets/list-panels': {
+    panels: [
+      { id: 3, name: 'Support', title: '🎫 Support', description: 'Hallo **Welt**', mode: 'buttons',
+        channel_id: CHANNELS[0].id, message_id: '900000000000000001', category_ids: [1] },
+    ],
+    limit_free: 1, limit_premium: 5, premium_active: false,
+    modes: ['buttons', 'dropdown'],
+    limits: { name: 100, title: 256, description: 1000 },
+  },
+  'tickets/save-panel': (body) => ({
+    id: body.panel_id ?? 4, name: body.name, title: body.title, description: body.description, mode: body.mode,
+    channel_id: null, message_id: null, category_ids: [],
+  }),
+  'tickets/post-panel': (body) => ({
+    id: body.panel_id, channel_id: body.channel_id ?? CHANNELS[0].id, message_id: '900000000000000002', edited: false,
+  }),
+  'tickets/delete-panel': (body) => ({ id: body.panel_id }),
+  'tickets/set-category-panel': (body) => ({ category_id: body.category_id, panel_id: body.panel_id }),
+  'tickets/import-panel': (body) => ({
+    id: body.panel_id ?? 4, name: 'Alt', title: 'Alt', description: 'Altes Panel', mode: 'buttons',
+    channel_id: CHANNELS[0].id, message_id: '900000000000000003', category_ids: [1],
+  }),
   'tickets/create-category': (body) => ({ id: 2, name: body.name }),
   'tickets/rename-category': (body) => ({ id: body.category_id, name: body.name }),
   'tickets/set-category-roles': (body) => ({ id: body.category_id, roles: [] }),

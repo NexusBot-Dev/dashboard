@@ -7,14 +7,21 @@ import Tabs from '../../../../components/Tabs.astro';
 import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
 import pool from '../../../../lib/db';
 import { callGuildAction } from '../../../../lib/botApi';
-import { renderPreview as baseRenderPreview } from '../../../../lib/discordMarkdown';
 
 const { guildId } = Astro.params;
 const t = Astro.locals.t;
 
 type Channel = { id: string; name: string };
 type Role = { id: string; name: string };
-type Category = { id: number; name: string; role_ids: string[]; roles: Role[]; form_id?: number | null };
+type Category = { id: number; name: string; role_ids: string[]; roles: Role[]; form_id?: number | null; panel_id?: number | null };
+type Panel = {
+  id: number; name: string; title: string; description: string; mode: 'buttons' | 'dropdown';
+  channel_id: string | null; message_id: string | null; category_ids: number[];
+};
+type PanelsResult = {
+  panels: Panel[]; limit_free: number; limit_premium: number; premium_active: boolean;
+  modes: string[]; limits: { name: number; title: number; description: number };
+};
 type FormSummary = { id: number; name: string; title: string; field_count: number; category_ids: number[] };
 type FormsResult = {
   forms: FormSummary[]; limit_free: number; limit_premium: number; premium_active: boolean;
@@ -56,7 +63,18 @@ async function loadForms(): Promise<FormsResult | null> {
   }
 }
 
-const [guildRow, botData, formsResult] = await Promise.all([getGuildRow(guildId!), loadBotData(), loadForms()]);
+// Panels getrennt laden: Fehlt die Aktion (älterer Bot), bleibt der Rest der Seite nutzbar
+async function loadPanels(): Promise<PanelsResult | null> {
+  try {
+    return await callGuildAction(Astro, 'tickets', 'list-panels', guildId!);
+  } catch {
+    return null;
+  }
+}
+
+const [guildRow, botData, formsResult, panelsResult] = await Promise.all([
+  getGuildRow(guildId!), loadBotData(), loadForms(), loadPanels(),
+]);
 
 if (!guildRow) {
   return Astro.redirect('/server');
@@ -94,17 +112,26 @@ const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
 const fieldTypes: string[] = formsResult?.field_types ?? [];
 const fieldTypeLabels = Object.fromEntries(fieldTypes.map((type) => [type, t(`tickets.forms.types.${type}`)]));
 
-// Panel & Fristen (get-settings)
+// Panels (list-panels)
+const panels: Panel[] = panelsResult?.panels ?? [];
+const panelsAvailable = botOnline && panelsResult !== null;
+const panelLimitFree: number = panelsResult?.limit_free ?? 1;
+const panelLimitPremium: number = panelsResult?.limit_premium ?? 5;
+const panelsPremium: boolean = panelsResult?.premium_active ?? premiumActive;
+const panelLimit = panelsPremium ? panelLimitPremium : panelLimitFree;
+const panelTextLimits = panelsResult?.limits ?? { name: 100, title: 256, description: 1000 };
+const channelName = (id: string | null) => (id ? channels.find((c) => c.id === id)?.name ?? null : null);
+const panelLabel = (panel: Panel) => {
+  const name = channelName(panel.channel_id);
+  return panel.message_id && name ? `${panel.name} (#${name})` : panel.name;
+};
+const panelLink = (panel: Panel) =>
+  panel.channel_id && panel.message_id ? `https://discord.com/channels/${guildId}/${panel.channel_id}/${panel.message_id}` : null;
+// Panel-Auswahl bei Kategorien nur, wenn es mehr als ein Panel gibt („ein Panel = alles“)
+const multiPanel = panels.length > 1;
+
+// Fristen (get-settings)
 const ts = botData?.settingsResult ?? null;
-const panelChannelId: string | null = ts?.panel_channel_id ?? null;
-const panelMessageId: string | null = ts?.panel_message_id ?? null;
-const hasPanel = Boolean(panelChannelId && panelMessageId);
-const panelWasDeleted = Boolean(panelChannelId && !panelMessageId);
-const panelChannel = channels.find((c) => c.id === panelChannelId);
-const panelLink = hasPanel ? `https://discord.com/channels/${guildId}/${panelChannelId}/${panelMessageId}` : null;
-const panelTitle: string = ts?.panel_title ?? '🎫 Support';
-const panelDescription: string = ts?.panel_description ?? '';
-const panelMode: 'buttons' | 'dropdown' = ts?.panel_mode === 'dropdown' ? 'dropdown' : 'buttons';
 
 const closureHours: number | null = ts?.closure_timeout_hours ?? null;
 const deletionHours: number | null = ts?.deletion_delay_hours ?? null;
@@ -153,6 +180,12 @@ const i18n = {
   alertPanelUpdated: t('tickets.alert_panel_updated'),
   alertImportLinkRequired: t('tickets.alert_import_link_required'),
   alertPanelImported: t('tickets.alert_panel_imported'),
+  panelEditorAddTitle: t('tickets.panel_editor_add_title'),
+  panelEditorEditTitle: t('tickets.panel_editor_edit_title'),
+  alertPanelNameRequired: t('tickets.alert_panel_name_required'),
+  confirmDeletePanelTemplate: t('tickets.confirm_delete_panel'),   // enthält "{name}"
+  confirmImportReplaceTemplate: t('tickets.confirm_import_replace'), // enthält "{channel}"
+  defaultPanelTitle: '🎫 Support',
   forms: {
     editorAddTitle: t('tickets.forms.editor_add_title'),
     editorEditTitle: t('tickets.forms.editor_edit_title'),
@@ -215,7 +248,7 @@ const i18n = {
   )}
 
 
-  <div id="tickets-tabs" data-config={JSON.stringify({ guildId, i18n, formLimits: formsResult?.limits ?? null, fieldTypes })}>
+  <div id="tickets-tabs" data-config={JSON.stringify({ guildId, i18n, formLimits: formsResult?.limits ?? null, fieldTypes, panels })}>
     <Tabs tabs={tabs} label={t('tickets.title')} />
 
     <!-- ═══ Übersicht ═══ -->
@@ -249,69 +282,108 @@ const i18n = {
       </section>
     </div>
 
-    <!-- ═══ Panel ═══ -->
+    <!-- ═══ Panels ═══ -->
     <div role="tabpanel" id="tab-panel-panel" aria-labelledby="tab-panel" data-tab-panel="panel" class="hidden">
       <section class="rounded-xl glass-panel p-6 mb-6">
-        <h2 class="text-base font-bold text-white mb-1">{t('tickets.panel_section_title')}</h2>
-        <p class="text-sm text-slate-400 mb-5">{t('tickets.panel_section_desc')}</p>
-
-        <!-- Aktueller Stand -->
-        <div class="mb-5 rounded-lg border border-slate-800 px-4 py-3">
-          <p class={labelClass}>{t('tickets.panel_status_title')}</p>
-          {hasPanel ? (
-            <p class="text-sm text-slate-300">
-              <span class="font-medium">{panelChannel ? `#${panelChannel.name}` : t('tickets.panel_unknown_channel')}</span>
-              <a href={panelLink!} target="_blank" rel="noopener noreferrer" class="ml-2 text-xs font-medium text-primary-400 hover:underline">{t('tickets.panel_status_open_link')}</a>
-            </p>
-          ) : panelWasDeleted ? (
-            <p class="text-sm text-amber-400">{t('tickets.panel_status_missing')}</p>
-          ) : (
-            <p class="text-sm text-slate-400">{t('tickets.panel_status_none')}</p>
-          )}
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-base font-bold text-white">{t('tickets.panels_title')}</h2>
+          <button id="add-panel-btn" type="button" disabled={!panelsAvailable || panels.length >= panelLimit} class="px-3 py-1.5 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+            + {t('common.create')}
+          </button>
         </div>
+        <p class="text-sm text-slate-400 mb-2">{t('tickets.panels_desc')}</p>
+        <p class="text-sm text-slate-400 mb-5">
+          {t('tickets.panels_count', { count: panels.length, limit: panelLimit })}
+          {!panelsPremium && panels.length >= panelLimitFree && (
+            <span class="ml-1">— <Badge variant="primary">Premium</Badge> {t('tickets.panels_premium_hint', { max: panelLimitPremium })}</span>
+          )}
+        </p>
 
         {botOnline && categories.length === 0 && (
           <p class="text-xs text-amber-400 mb-4">{t('tickets.panel_needs_categories')}</p>
         )}
 
-        <div id="panel-form" data-has-panel={String(hasPanel)} data-panel-channel-id={panelChannelId ?? ''}>
+        <div id="panels-list" class="space-y-2">
+          {panels.map((panel) => (
+            <div class="p-3 rounded-lg border border-slate-800" data-panel-row={panel.id}>
+              <div class="flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <span class="text-sm font-medium text-white">{panel.name}</span>
+                  <span class="ml-2 text-xs text-slate-400">{panel.mode === 'dropdown' ? t('tickets.panel_mode_dropdown') : t('tickets.panel_mode_buttons')}</span>
+                </div>
+                <div class="flex items-center gap-3 flex-shrink-0">
+                  <button type="button" data-edit-panel={panel.id} disabled={!panelsAvailable} class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline disabled:opacity-50">{t('common.edit')}</button>
+                  <button type="button" data-remove-panel={panel.id} disabled={!panelsAvailable} class="text-xs font-medium text-red-400 hover:underline disabled:opacity-50">{t('common.delete')}</button>
+                </div>
+              </div>
+              <p class="mt-1 text-xs" data-panel-status>
+                {panelLink(panel) ? (
+                  <span class="text-slate-300">
+                    {channelName(panel.channel_id) ? `#${channelName(panel.channel_id)}` : t('tickets.panel_unknown_channel')}
+                    <a href={panelLink(panel)!} target="_blank" rel="noopener noreferrer" class="ml-2 font-medium text-primary-400 hover:underline">{t('tickets.panel_status_open_link')}</a>
+                  </span>
+                ) : panel.channel_id ? (
+                  <span class="text-amber-400">{t('tickets.panel_status_missing')}</span>
+                ) : (
+                  <span class="text-slate-400">{t('tickets.panel_status_none')}</span>
+                )}
+              </p>
+              <p class="mt-1 text-xs" data-panel-categories>
+                {panel.category_ids.length > 0
+                  ? <span class="text-slate-400">{t('tickets.panel_categories', { names: panel.category_ids.map((id) => categoryNames.get(id) ?? `#${id}`).join(', ') })}</span>
+                  : <span class="text-amber-400">{t('tickets.panel_no_categories')}</span>}
+              </p>
+            </div>
+          ))}
+        </div>
+        {panelsAvailable && panels.length === 0 && <p class="text-sm text-slate-400 py-4">{t('tickets.panels_none')}</p>}
+
+        <div id="panel-editor" class="hidden mt-4 pt-4 border-t border-slate-800">
+          <p id="panel-editor-title" class="text-sm font-semibold text-white mb-3">{t('tickets.panel_editor_add_title')}</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
             <div>
-              <label for="panel-channel-select" class={labelClass}>{t('tickets.target_channel_label')}</label>
-              <select id="panel-channel-select" disabled={!botOnline} class={inputClass}>
-                {channels.map((ch) => <option value={ch.id} selected={ch.id === panelChannelId}>#{ch.name}</option>)}
-              </select>
-              {hasPanel && <p class="mt-1.5 text-xs text-slate-400">{t('tickets.panel_channel_hint')}</p>}
+              <label for="panel-name-input" class={labelClass}>{t('tickets.panel_name_label')}</label>
+              <input type="text" id="panel-name-input" maxlength={panelTextLimits.name} placeholder={t('tickets.panel_name_placeholder')} class={inputClass} />
+              <p class="mt-1.5 text-xs text-slate-400">{t('tickets.panel_name_hint')}</p>
             </div>
             <div>
               <label for="panel-title-input" class={labelClass}>{t('tickets.title_label')}</label>
-              <input type="text" id="panel-title-input" maxlength="256" value={panelTitle} disabled={!botOnline} class={inputClass} />
+              <input type="text" id="panel-title-input" maxlength={panelTextLimits.title} class={inputClass} />
             </div>
           </div>
 
-          <div class="mb-3 max-w-xs">
-            <label for="panel-mode-select" class={labelClass}>{t('tickets.panel_mode_label')}</label>
-            <select id="panel-mode-select" disabled={!botOnline} class={inputClass}>
-              <option value="buttons" selected={panelMode === 'buttons'}>{t('tickets.panel_mode_buttons')}</option>
-              <option value="dropdown" selected={panelMode === 'dropdown'}>{t('tickets.panel_mode_dropdown')}</option>
-            </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label for="panel-channel-select" class={labelClass}>{t('tickets.target_channel_label')}</label>
+              <select id="panel-channel-select" class={inputClass}>
+                <option value="">{t('tickets.panel_channel_none')}</option>
+                {channels.map((ch) => <option value={ch.id}>#{ch.name}</option>)}
+              </select>
+              <p class="mt-1.5 text-xs text-slate-400">{t('tickets.panel_channel_hint')}</p>
+            </div>
+            <div>
+              <label for="panel-mode-select" class={labelClass}>{t('tickets.panel_mode_label')}</label>
+              <select id="panel-mode-select" class={inputClass}>
+                <option value="buttons">{t('tickets.panel_mode_buttons')}</option>
+                <option value="dropdown">{t('tickets.panel_mode_dropdown')}</option>
+              </select>
+            </div>
           </div>
 
           <div class="mb-4">
             <label for="tickets-textarea" class={labelClass}>{t('tickets.description_label')}</label>
             <MarkdownToolbar target="tickets-textarea" />
-            <textarea id="tickets-textarea" rows="4" maxlength="1000" disabled={!botOnline} placeholder={t('tickets.description_placeholder')} class={`${inputClass} resize-none`}>{panelDescription}</textarea>
+            <textarea id="tickets-textarea" rows="4" maxlength={panelTextLimits.description} placeholder={t('tickets.description_placeholder')} class={`${inputClass} resize-none`}></textarea>
             <div class="mt-3 rounded-lg bg-slate-800/50 p-3">
               <p class="text-xs text-slate-400 mb-1">{t('tickets.live_preview_label')}</p>
-              {panelDescription
-                ? <p id="tickets-preview" class="text-sm text-slate-300 italic" set:html={baseRenderPreview(panelDescription)} />
-                : <p id="tickets-preview" class="text-sm text-slate-300 italic">—</p>}
+              <p id="tickets-preview" class="text-sm text-slate-300 italic">—</p>
             </div>
           </div>
 
-          <button id="post-panel-btn" type="button" disabled={!botOnline || categories.length === 0} class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-            {hasPanel ? t('tickets.update_panel_btn') : t('tickets.post_panel_btn')}
-          </button>
+          <div class="flex gap-2">
+            <button id="save-panel-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-40">{t('common.save')}</button>
+            <button id="cancel-panel-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-colors">{t('common.cancel')}</button>
+          </div>
         </div>
       </section>
 
@@ -320,8 +392,14 @@ const i18n = {
         <h2 class="text-base font-bold text-white mb-1">{t('tickets.import_title')}</h2>
         <p class="text-sm text-slate-400 mb-4">{t('tickets.import_desc')}</p>
         <div class="flex flex-col sm:flex-row gap-3">
-          <input type="text" id="import-panel-input" placeholder={t('tickets.import_placeholder')} disabled={!botOnline} class={`${inputClass} sm:max-w-md`} />
-          <button id="import-panel-btn" type="button" disabled={!botOnline} class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          <input type="text" id="import-panel-input" aria-label={t('tickets.import_title')} placeholder={t('tickets.import_placeholder')} disabled={!panelsAvailable} class={`${inputClass} sm:max-w-md`} />
+          {panels.length > 0 && (
+            <select id="import-panel-target" aria-label={t('tickets.import_target_label')} disabled={!panelsAvailable} class={`${inputClass} sm:max-w-xs`}>
+              {panels.map((panel) => <option value={String(panel.id)}>{panelLabel(panel)}</option>)}
+              {panels.length < panelLimit && <option value="">{t('tickets.import_target_new')}</option>}
+            </select>
+          )}
+          <button id="import-panel-btn" type="button" disabled={!panelsAvailable} class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
             {t('tickets.import_btn')}
           </button>
         </div>
@@ -357,6 +435,16 @@ const i18n = {
               <p class="mt-1 text-xs text-slate-400">
                 {cat.roles.length > 0 ? t('tickets.access_prefix', { names: cat.roles.map((r) => r.name).join(', ') }) : t('tickets.admins_only')}
               </p>
+              {multiPanel && (
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <label for={`category-panel-${cat.id}`} class="text-xs text-slate-400">{t('tickets.category_panel_label')}</label>
+                  <select id={`category-panel-${cat.id}`} data-category-panel={cat.id} data-initial={String(cat.panel_id ?? '')} disabled={!panelsAvailable} class="px-2 py-1 rounded-lg border border-slate-700 bg-slate-900 text-white text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
+                    <option value="" selected={!cat.panel_id}>{t('tickets.category_panel_none')}</option>
+                    {panels.map((panel) => <option value={String(panel.id)} selected={panel.id === cat.panel_id}>{panel.name}</option>)}
+                  </select>
+                  <span data-category-no-panel class={`text-xs text-amber-400${cat.panel_id ? ' hidden' : ''}`}>{t('tickets.category_no_panel_hint')}</span>
+                </div>
+              )}
               {formsAvailable && (
                 <div class="mt-2 flex items-center gap-2">
                   <label for={`category-form-${cat.id}`} class="text-xs text-slate-400">{t('tickets.category_form_label')}</label>
@@ -377,6 +465,15 @@ const i18n = {
             <label for="category-name-input" class={labelClass}>{t('tickets.name_label')}</label>
             <input type="text" id="category-name-input" maxlength="100" placeholder={t('tickets.name_placeholder')} class={inputClass} />
           </div>
+          {multiPanel && (
+            <div id="category-panel-field" class="mb-3 max-w-sm">
+              <label for="category-panel-select" class={labelClass}>{t('tickets.category_panel_label')}</label>
+              <select id="category-panel-select" class={inputClass}>
+                {panels.map((panel) => <option value={String(panel.id)}>{panel.name}</option>)}
+                <option value="">{t('tickets.category_panel_none')}</option>
+              </select>
+            </div>
+          )}
           <div class="mb-4">
             <p class={labelClass}>{t('tickets.allowed_roles_label')}</p>
             <div class="flex flex-wrap gap-2">

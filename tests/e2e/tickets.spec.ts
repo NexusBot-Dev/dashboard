@@ -50,7 +50,9 @@ test.describe('Übersicht & Navigation', () => {
     await resetBot({ 'tickets/get-settings': { status: 500, error: 'internal_error' } });
     await page.goto(guildPath('tickets/'));
     await expect(page.getByText(t('common.bot_offline'))).toBeVisible();
-    await expect(page.locator('#panel-mode-select')).toBeDisabled();
+    await expect(page.locator('#add-panel-btn')).toBeDisabled();
+    await expect(page.locator('[data-edit-panel]')).toHaveCount(1);
+    await expect(page.locator('[data-edit-panel]')).toBeDisabled();
   });
 });
 
@@ -97,11 +99,49 @@ test.describe('Navigation ohne Neuladen (ClientRouter)', () => {
   });
 });
 
-test.describe('Panel', () => {
+const PANELS = defaultBotData['tickets/list-panels'];
+const SUPPORT = PANELS.panels[0];
+const panelsWith = (changes: Record<string, unknown>) => ({ 'tickets/list-panels': { data: { ...PANELS, ...changes } } });
+const secondPanel = {
+  id: 9, name: 'Bewerbungen', title: 'Bewirb dich', description: 'Text', mode: 'dropdown',
+  channel_id: CHANNELS[1].id, message_id: '900000000000000009', category_ids: [],
+};
+const editPanel = (page: Page, id = SUPPORT.id) => page.locator(`[data-edit-panel="${id}"]`).click();
+
+test.describe('Panels', () => {
+  test('Liste zeigt Kanal, Link, Kategorien und das Limit', async ({ page }) => {
+    await page.goto(guildPath('tickets/#panel'));
+    await expect(page.getByRole('tab', { name: t('tickets.tab_panel') })).toBeVisible();
+    const row = page.locator(`[data-panel-row="${SUPPORT.id}"]`);
+    await expect(row).toContainText('Support');
+    await expect(row).toContainText(`#${CHANNELS[0].name}`);
+    await expect(row.getByRole('link', { name: t('tickets.panel_status_open_link') }))
+      .toHaveAttribute('href', `https://discord.com/channels/${GUILD_ID}/${CHANNELS[0].id}/${SUPPORT.message_id}`);
+    await expect(row).toContainText(t('tickets.panel_categories', { names: 'Allgemein' }));
+    await expect(page.getByText(t('tickets.panels_count', { count: 1, limit: 1 }))).toBeVisible();
+    await expect(page.getByText(t('tickets.panels_premium_hint', { max: 5 }))).toBeVisible();
+    await expect(page.locator('#add-panel-btn')).toBeDisabled();     // Free: 1 Panel
+  });
+
+  test('gelöschte Nachricht und Panel ohne Kategorien werden markiert', async ({ page }) => {
+    await resetBot(panelsWith({
+      panels: [{ ...SUPPORT, message_id: null }, { ...secondPanel, channel_id: null, message_id: null }],
+      premium_active: true,
+    }));
+    await page.goto(guildPath('tickets/#panel'));
+    await expect(page.locator(`[data-panel-row="${SUPPORT.id}"]`)).toContainText(t('tickets.panel_status_missing'));
+    const second = page.locator(`[data-panel-row="${secondPanel.id}"]`);
+    await expect(second).toContainText(t('tickets.panel_status_none'));
+    await expect(second).toContainText(t('tickets.panel_no_categories'));
+    await expect(page.locator('#add-panel-btn')).toBeEnabled();      // Premium: 2 von 5
+  });
+
   test('Markdown-Vorschau rendert Formatierung und escaped HTML', async ({ page }) => {
     await page.goto(guildPath('tickets/#panel'));
-    await page.locator('#tickets-textarea').fill('**fett** <img src=x onerror="window.__xss=1">');
+    await editPanel(page);
     const preview = page.locator('#tickets-preview');
+    await expect(preview.locator('strong')).toHaveText('Welt');      // gespeicherter Text sofort sichtbar
+    await page.locator('#tickets-textarea').fill('**fett** <img src=x onerror="window.__xss=1">');
     await expect(preview.locator('strong')).toHaveText('fett');
     await expect(preview.locator('img')).toHaveCount(0);
     await expect(preview).toContainText('<img src=x');
@@ -110,82 +150,228 @@ test.describe('Panel', () => {
 
   test('Markdown-Leiste formatiert die Auswahl, Vorschau zieht mit', async ({ page }) => {
     await page.goto(guildPath('tickets/#panel'));
+    await editPanel(page);
     await page.locator('#tickets-textarea').fill('Schreib uns');
     await page.locator('#tickets-textarea').evaluate((ta: HTMLTextAreaElement) => ta.setSelectionRange(8, 11));   // „uns“
     await page.locator('[data-md-toolbar="tickets-textarea"] [data-md="bold"]').click();
     await expect(page.locator('#tickets-textarea')).toHaveValue('Schreib **uns**');
     await expect(page.locator('#tickets-preview strong')).toHaveText('uns');
-    await page.locator('[data-md-toolbar="tickets-textarea"] [data-md="h2"]').click();
-    await expect(page.locator('#tickets-textarea')).toHaveValue('## Schreib **uns**');
   });
 
-  test('bestehendes Panel speichern schickt Titel, Text und Channel', async ({ page }) => {
-    const dialogs = collectDialogs(page);
+  test('Bearbeiten: Editor ist vorbefüllt, Speichern im selben Kanal postet nicht neu', async ({ page }) => {
     await page.goto(guildPath('tickets/#panel'));
-    await page.locator('#panel-title-input').fill('Hilfe');
-    await page.locator('#tickets-textarea').fill('Schreib uns!');
-    await page.locator('#post-panel-btn').click();
-
-    const body = await waitForBotCall('tickets/post-panel');
-    expect(body).toMatchObject({ title: 'Hilfe', description: 'Schreib uns!', channel_id: CHANNELS[0].id });
-    await expect.poll(() => dialogs).toContain(t('tickets.alert_panel_updated'));
-  });
-
-  test('Darstellung: gespeicherte ist vorausgewählt, die gewählte wird mitgeschickt', async ({ page }) => {
-    collectDialogs(page);
-    await page.goto(guildPath('tickets/#panel'));
-    const modeSelect = page.locator('#panel-mode-select');
-    await expect(modeSelect).toBeEnabled();
-    await expect(modeSelect).toHaveValue('buttons');
-
-    await modeSelect.selectOption('dropdown');
-    await page.locator('#post-panel-btn').click();
-    expect(await waitForBotCall('tickets/post-panel')).toMatchObject({ panel_mode: 'dropdown' });
-  });
-
-  test('Darstellung „Dropdown“ aus dem Bot ist vorausgewählt', async ({ page }) => {
-    await resetBot({ 'tickets/get-settings': { data: { ...defaultBotData['tickets/get-settings'], panel_mode: 'dropdown' } } });
-    await page.goto(guildPath('tickets/#panel'));
-    await expect(page.locator('#panel-mode-select')).toHaveValue('dropdown');
-    await expect(page.locator('#panel-mode-select option[value="dropdown"]')).toHaveText(t('tickets.panel_mode_dropdown'));
-  });
-
-  test('ohne Angabe vom Bot (ältere Version) gelten Buttons', async ({ page }) => {
-    const { panel_mode: _, ...withoutMode } = defaultBotData['tickets/get-settings'];
-    await resetBot({ 'tickets/get-settings': { data: withoutMode } });
-    await page.goto(guildPath('tickets/#panel'));
+    await editPanel(page);
+    await expect(page.locator('#panel-editor-title')).toHaveText(t('tickets.panel_editor_edit_title'));
+    await expect(page.locator('#panel-name-input')).toHaveValue('Support');
+    await expect(page.locator('#panel-title-input')).toHaveValue('🎫 Support');
+    await expect(page.locator('#tickets-textarea')).toHaveValue('Hallo **Welt**');
     await expect(page.locator('#panel-mode-select')).toHaveValue('buttons');
+    await expect(page.locator('#panel-channel-select')).toHaveValue(CHANNELS[0].id);
+
+    await page.locator('#panel-title-input').fill('Hilfe');
+    await page.locator('#panel-mode-select').selectOption('dropdown');
+    await page.locator('#save-panel-btn').click();
+
+    expect(await waitForBotCall('tickets/save-panel')).toMatchObject({
+      panel_id: SUPPORT.id, name: 'Support', title: 'Hilfe', description: 'Hallo **Welt**', mode: 'dropdown',
+    });
+    await page.waitForTimeout(300);
+    expect(await botCalls('tickets/post-panel')).toHaveLength(0);
   });
 
-  test('Panel in anderen Channel verschieben fragt vorher nach', async ({ page }) => {
+  test('Panel mit Dropdown: Darstellung ist vorausgewählt und bleibt beim Speichern', async ({ page }) => {
+    await resetBot(panelsWith({ panels: [SUPPORT, secondPanel], premium_active: true }));
+    await page.goto(guildPath('tickets/#panel'));
+    await editPanel(page, secondPanel.id);
+    await expect(page.locator('#panel-mode-select')).toHaveValue('dropdown');
+    await expect(page.locator('#panel-channel-select')).toHaveValue(CHANNELS[1].id);
+    await page.locator('#save-panel-btn').click();
+    expect(await waitForBotCall('tickets/save-panel')).toMatchObject({ panel_id: secondPanel.id, mode: 'dropdown' });
+  });
+
+  test('anderer Kanal fragt nach; abgelehnt wird nichts gesendet', async ({ page }) => {
     const dialogs = collectDialogs(page, { accept: false });
     await page.goto(guildPath('tickets/#panel'));
+    await editPanel(page);
     await page.locator('#panel-channel-select').selectOption(CHANNELS[1].id);
-    await page.locator('#post-panel-btn').click();
+    await page.locator('#save-panel-btn').click();
 
-    await expect.poll(() => dialogs.length).toBe(1);
-    expect(dialogs[0]).toContain(CHANNELS[1].name);
-    expect(await botCalls('tickets/post-panel')).toHaveLength(0); // abgelehnt → nichts gesendet
+    await expect.poll(() => dialogs).toEqual([t('tickets.confirm_move_panel', { channel: CHANNELS[1].name })]);
+    expect(await botCalls('tickets/save-panel')).toHaveLength(0);
   });
 
-  test('Fehlermeldung des Bots wird angezeigt (nicht "bot unreachable")', async ({ page }) => {
+  test('anderer Kanal bestätigt: speichern, dann dort posten', async ({ page }) => {
+    const dialogs = collectDialogs(page);
+    await page.goto(guildPath('tickets/#panel'));
+    await editPanel(page);
+    await page.locator('#panel-channel-select').selectOption(CHANNELS[1].id);
+    await page.locator('#save-panel-btn').click();
+
+    await waitForBotCall('tickets/save-panel');
+    expect(await waitForBotCall('tickets/post-panel')).toMatchObject({ panel_id: SUPPORT.id, channel_id: CHANNELS[1].id });
+    await expect.poll(() => dialogs).toContain(t('tickets.alert_panel_posted'));
+  });
+
+  test('neues Panel mit Premium: anlegen und posten', async ({ page }) => {
+    const dialogs = collectDialogs(page);
+    await resetBot(panelsWith({ premium_active: true }));
+    await page.goto(guildPath('tickets/#panel'));
+    await page.locator('#add-panel-btn').click();
+    await expect(page.locator('#panel-editor-title')).toHaveText(t('tickets.panel_editor_add_title'));
+    await expect(page.locator('#panel-title-input')).toHaveValue('🎫 Support');
+    await expect(page.locator('#panel-channel-select')).toHaveValue('');
+
+    await page.locator('#panel-name-input').fill('  Bewerbungen ');
+    await page.locator('#tickets-textarea').fill('Hier bewerben');
+    await page.locator('#panel-channel-select').selectOption(CHANNELS[1].id);
+    await page.locator('#save-panel-btn').click();
+
+    const body = await waitForBotCall('tickets/save-panel');
+    expect(body).toMatchObject({ name: 'Bewerbungen', title: '🎫 Support', description: 'Hier bewerben', mode: 'buttons' });
+    expect(body).not.toHaveProperty('panel_id');
+    expect(await waitForBotCall('tickets/post-panel')).toMatchObject({ panel_id: 4, channel_id: CHANNELS[1].id });
+    expect(dialogs[0]).toBe(t('tickets.confirm_post_panel', { channel: CHANNELS[1].name }));
+  });
+
+  test('„Nur speichern“ legt an, ohne zu posten', async ({ page }) => {
+    await resetBot(panelsWith({ panels: [] }));
+    await page.goto(guildPath('tickets/#panel'));
+    await expect(page.getByText(t('tickets.panels_none'))).toBeVisible();
+    await page.locator('#add-panel-btn').click();
+    await page.locator('#panel-name-input').fill('Support');
+    await page.locator('#tickets-textarea').fill('Text');
+    await page.locator('#save-panel-btn').click();
+
+    await waitForBotCall('tickets/save-panel');
+    await page.waitForTimeout(300);
+    expect(await botCalls('tickets/post-panel')).toHaveLength(0);
+  });
+
+  test('Pflichtfelder werden vor dem Senden geprüft', async ({ page }) => {
+    const dialogs = collectDialogs(page);
+    await page.goto(guildPath('tickets/#panel'));
+    await editPanel(page);
+    await page.locator('#panel-name-input').fill(' ');
+    await page.locator('#save-panel-btn').click();
+    await expect.poll(() => dialogs).toEqual([t('tickets.alert_panel_name_required')]);
+
+    await page.locator('#panel-name-input').fill('Support');
+    await page.locator('#tickets-textarea').fill('');
+    await page.locator('#save-panel-btn').click();
+    await expect.poll(() => dialogs.length).toBe(2);
+    expect(dialogs[1]).toBe(t('tickets.alert_title_desc_required'));
+    expect(await botCalls('tickets/save-panel')).toHaveLength(0);
+  });
+
+  test('Fehlermeldung des Bots beim Posten wird angezeigt', async ({ page }) => {
     await resetBot({ 'tickets/post-panel': { status: 400, error: 'Dem Bot fehlen Rechte im Channel' } });
     const dialogs = collectDialogs(page);
     await page.goto(guildPath('tickets/#panel'));
-    await page.locator('#post-panel-btn').click();
+    await editPanel(page);
+    await page.locator('#panel-channel-select').selectOption(CHANNELS[1].id);
+    await page.locator('#save-panel-btn').click();
 
     await expect.poll(() => dialogs.join('\n')).toContain('Dem Bot fehlen Rechte im Channel');
     expect(dialogs.join('\n')).not.toContain('bot_unreachable');
   });
 
-  test('altes Panel per Nachrichtenlink übernehmen', async ({ page }) => {
-    collectDialogs(page);
-    const link = `https://discord.com/channels/${GUILD_ID}/${CHANNELS[0].id}/900000000000000003`;
+  test('Löschen fragt mit Namen nach', async ({ page }) => {
+    const declined = collectDialogs(page, { accept: false });
     await page.goto(guildPath('tickets/#panel'));
+    await page.locator(`[data-remove-panel="${SUPPORT.id}"]`).click();
+    await expect.poll(() => declined).toEqual([t('tickets.confirm_delete_panel', { name: 'Support' })]);
+    expect(await botCalls('tickets/delete-panel')).toHaveLength(0);
+
+    page.removeAllListeners('dialog');
+    collectDialogs(page);
+    await page.locator(`[data-remove-panel="${SUPPORT.id}"]`).click();
+    expect(await waitForBotCall('tickets/delete-panel')).toMatchObject({ panel_id: SUPPORT.id });
+  });
+
+  test('älterer Bot ohne Panels: Bereich gesperrt, Rest nutzbar', async ({ page }) => {
+    await resetBot({ 'tickets/list-panels': { status: 500, error: 'internal_error' } });
+    await page.goto(guildPath('tickets/#panel'));
+    await expect(page.locator('#add-panel-btn')).toBeDisabled();
+    await expect(page.locator('#import-panel-btn')).toBeDisabled();
+    await openTab(page, 'categories');
+    await expect(page.locator('#add-category-btn')).toBeEnabled();
+  });
+});
+
+test.describe('Panel übernehmen', () => {
+  const linkTo = (messageId: string) => `https://discord.com/channels/${GUILD_ID}/${CHANNELS[0].id}/${messageId}`;
+
+  test('ein Panel am Limit: Ziel ist das Panel, Rückfrage vor dem Löschen der alten Nachricht', async ({ page }) => {
+    const dialogs = collectDialogs(page);
+    const link = linkTo('900000000000000003');
+    await page.goto(guildPath('tickets/#panel'));
+    const target = page.locator('#import-panel-target');
+    await expect(target.locator('option')).toHaveText([`Support (#${CHANNELS[0].name})`]);   // kein „Neues Panel“
     await page.locator('#import-panel-input').fill(link);
     await page.locator('#import-panel-btn').click();
 
-    expect(await waitForBotCall('tickets/import-panel')).toMatchObject({ link });
+    expect(await waitForBotCall('tickets/import-panel')).toEqual(expect.objectContaining({ link, panel_id: SUPPORT.id }));
+    expect(dialogs[0]).toBe(t('tickets.confirm_import_replace', { channel: CHANNELS[0].name }));
+    await expect.poll(() => dialogs).toContain(t('tickets.alert_panel_imported'));
+  });
+
+  test('abgelehnte Rückfrage sendet nichts', async ({ page }) => {
+    collectDialogs(page, { accept: false });
+    await page.goto(guildPath('tickets/#panel'));
+    await page.locator('#import-panel-input').fill(linkTo('900000000000000003'));
+    await page.locator('#import-panel-btn').click();
+    await page.waitForTimeout(300);
+    expect(await botCalls('tickets/import-panel')).toHaveLength(0);
+  });
+
+  test('dieselbe Nachricht wird ohne Rückfrage übernommen', async ({ page }) => {
+    const dialogs = collectDialogs(page);
+    await page.goto(guildPath('tickets/#panel'));
+    await page.locator('#import-panel-input').fill(linkTo(SUPPORT.message_id));
+    await page.locator('#import-panel-btn').click();
+    await waitForBotCall('tickets/import-panel');
+    await expect.poll(() => dialogs).toEqual([t('tickets.alert_panel_imported')]);
+  });
+
+  test('ohne Panel: keine Auswahl, es entsteht das erste Panel', async ({ page }) => {
+    collectDialogs(page);
+    await resetBot(panelsWith({ panels: [] }));
+    const link = linkTo('900000000000000003');
+    await page.goto(guildPath('tickets/#panel'));
+    await expect(page.locator('#import-panel-target')).toHaveCount(0);
+    await page.locator('#import-panel-input').fill(link);
+    await page.locator('#import-panel-btn').click();
+    const body = await waitForBotCall('tickets/import-panel');
+    expect(body.link).toBe(link);
+    expect(body).not.toHaveProperty('panel_id');
+  });
+
+  test('mit Premium: „Neues Panel“ wählbar, ohne Rückfrage', async ({ page }) => {
+    const dialogs = collectDialogs(page);
+    await resetBot(panelsWith({ panels: [SUPPORT, secondPanel], premium_active: true }));
+    await page.goto(guildPath('tickets/#panel'));
+    const target = page.locator('#import-panel-target');
+    await expect(target.locator('option')).toHaveText([
+      `Support (#${CHANNELS[0].name})`, `Bewerbungen (#${CHANNELS[1].name})`, t('tickets.import_target_new'),
+    ]);
+    await target.selectOption({ label: t('tickets.import_target_new') });
+    await page.locator('#import-panel-input').fill(linkTo('900000000000000003'));
+    await page.locator('#import-panel-btn').click();
+
+    expect(await waitForBotCall('tickets/import-panel')).not.toHaveProperty('panel_id');
+    await expect.poll(() => dialogs).toEqual([t('tickets.alert_panel_imported')]);
+  });
+
+  test('anderes Ziel-Panel: Rückfrage nennt dessen Kanal', async ({ page }) => {
+    const dialogs = collectDialogs(page);
+    await resetBot(panelsWith({ panels: [SUPPORT, secondPanel], premium_active: true }));
+    await page.goto(guildPath('tickets/#panel'));
+    await page.locator('#import-panel-target').selectOption(String(secondPanel.id));
+    await page.locator('#import-panel-input').fill(linkTo('900000000000000003'));
+    await page.locator('#import-panel-btn').click();
+
+    expect(await waitForBotCall('tickets/import-panel')).toMatchObject({ panel_id: secondPanel.id });
+    expect(dialogs[0]).toBe(t('tickets.confirm_import_replace', { channel: CHANNELS[1].name }));
   });
 });
 
@@ -229,6 +415,77 @@ test.describe('Kategorien', () => {
     await page.locator('[data-remove-category="1"]').click();
 
     expect(await waitForBotCall('tickets/delete-category')).toMatchObject({ category_id: 1 });
+  });
+});
+
+test.describe('Kategorien und Panels', () => {
+  const twoPanels = () => resetBot(panelsWith({ panels: [SUPPORT, secondPanel], premium_active: true }));
+
+  test('bei einem Panel gibt es keine Panel-Auswahl', async ({ page }) => {
+    await page.goto(guildPath('tickets/#categories'));
+    await expect(page.locator('[data-category-panel]')).toHaveCount(0);
+    await page.locator('#add-category-btn').click();
+    await expect(page.locator('#category-panel-select')).toHaveCount(0);
+    await page.locator('#category-name-input').fill('Neu');
+    await page.locator('#confirm-category-btn').click();
+    expect(await waitForBotCall('tickets/create-category')).not.toHaveProperty('panel_id');
+  });
+
+  test('mehrere Panels: Kategorie wechselt das Panel, ohne Panel gibt es einen Hinweis', async ({ page }) => {
+    await twoPanels();
+    await page.goto(guildPath('tickets/#categories'));
+    const select = page.locator('[data-category-panel="1"]');
+    await expect(select).toHaveValue(String(SUPPORT.id));
+    const hint = page.getByText(t('tickets.category_no_panel_hint'));
+    await expect(hint).toBeHidden();
+
+    await select.selectOption(String(secondPanel.id));
+    expect(await waitForBotCall('tickets/set-category-panel')).toEqual(
+      expect.objectContaining({ category_id: 1, panel_id: secondPanel.id }));
+    await select.selectOption('');
+    expect(await waitForBotCall('tickets/set-category-panel', 1)).toEqual(
+      expect.objectContaining({ category_id: 1, panel_id: null }));
+    await expect(hint).toBeVisible();
+  });
+
+  test('Fehler beim Wechsel setzt die Auswahl zurück', async ({ page }) => {
+    await resetBot({
+      ...panelsWith({ panels: [SUPPORT, secondPanel], premium_active: true }),
+      'tickets/set-category-panel': { status: 400, error: 'Panel nicht gefunden' },
+    });
+    const dialogs = collectDialogs(page);
+    await page.goto(guildPath('tickets/#categories'));
+    const select = page.locator('[data-category-panel="1"]');
+    await select.selectOption(String(secondPanel.id));
+    await expect.poll(() => dialogs.join('\n')).toContain('Panel nicht gefunden');
+    await expect(select).toHaveValue(String(SUPPORT.id));
+  });
+
+  test('neue Kategorie: erstes Panel vorausgewählt, Auswahl wird mitgeschickt', async ({ page }) => {
+    await twoPanels();
+    await page.goto(guildPath('tickets/#categories'));
+    await page.locator('#add-category-btn').click();
+    const select = page.locator('#category-panel-select');
+    await expect(select).toHaveValue(String(SUPPORT.id));
+    await select.selectOption(String(secondPanel.id));
+    await page.locator('#category-name-input').fill('Bewerbung');
+    await page.locator('#confirm-category-btn').click();
+    expect(await waitForBotCall('tickets/create-category')).toMatchObject({ name: 'Bewerbung', panel_id: secondPanel.id });
+  });
+
+  test('neue Kategorie ohne Panel und Bearbeiten ohne Panel-Feld', async ({ page }) => {
+    await twoPanels();
+    await page.goto(guildPath('tickets/#categories'));
+    await page.locator('[data-edit-category="1"]').click();
+    await expect(page.locator('#category-panel-field')).toBeHidden();
+    await page.locator('#cancel-category-btn').click();
+
+    await page.locator('#add-category-btn').click();
+    await expect(page.locator('#category-panel-field')).toBeVisible();
+    await page.locator('#category-panel-select').selectOption('');
+    await page.locator('#category-name-input').fill('Lose');
+    await page.locator('#confirm-category-btn').click();
+    expect(await waitForBotCall('tickets/create-category')).not.toHaveProperty('panel_id');
   });
 });
 

@@ -7,6 +7,7 @@ type Translate = (key: string, vars?: Record<string, string | number>) => string
 const KNOWN_CODES = new Set([
   'rate_limited',
   'bot_unreachable',
+  'bot_timeout',
   'discord_unavailable',
   'guild_access_denied',
   'forbidden',

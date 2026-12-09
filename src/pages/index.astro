@@ -1,11 +1,11 @@
 ---
 import DashboardLayout from '../layouts/DashboardLayout.astro';
-import { getSession } from '../lib/session';
+import { loadSession } from '../lib/session';
 import { isLoginError } from '../lib/oauth';
 
 const t = Astro.locals.t;
 
-const session = await getSession(Astro.cookies);
+const session = await loadSession(Astro.locals, Astro.cookies);
 if (session) {
   return Astro.redirect('/server');
 }

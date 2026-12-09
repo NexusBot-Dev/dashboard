@@ -1,16 +1,6 @@
 import { getCachedUserGuilds } from './guildsCache';
+import { hasManageAccess } from './guildAccess';
 import pool from './db';
-
-const ADMINISTRATOR = 0x8;
-const MANAGE_GUILD = 0x20;
-
-function hasAdminOrManageAccess(guild: { owner: boolean; permissions: string }): boolean {
-  if (guild.owner) return true;
-  const perms = BigInt(guild.permissions);
-  const isAdmin = (perms & BigInt(ADMINISTRATOR)) === BigInt(ADMINISTRATOR);
-  const canManage = (perms & BigInt(MANAGE_GUILD)) === BigInt(MANAGE_GUILD);
-  return isAdmin || canManage;
-}
 
 export interface ManageableGuild {
   guildId: string;
@@ -27,7 +17,7 @@ export async function getManageableGuilds(
   forceRefresh = false
 ): Promise<ManageableGuild[]> {
   const discordGuilds = await getCachedUserGuilds(accessToken, forceRefresh);
-  const manageableGuilds = discordGuilds.filter(hasAdminOrManageAccess);
+  const manageableGuilds = discordGuilds.filter(hasManageAccess);
 
   const guildIds = manageableGuilds.map((g: any) => g.id);
   let botGuildIds = new Set<string>();

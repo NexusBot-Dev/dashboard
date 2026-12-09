@@ -50,6 +50,32 @@ export function isValidActionName(module: string, action: string): boolean {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Zeitlimits für Anfragen an den Bot. Lesen geht meist an Cache und DB, kann aber Mitgliederlisten nachladen
+// (moderation/list-timeouts: guild.chunk() bis 10 s) und vorher in der Auth-Middleware des Bots fetch_member
+// aufrufen. Schreiben kann über Discord laufen (Kategorie anlegen, Nachricht senden) und dort auf ein
+// Rate-Limit warten — bleibt aber unter nginx' proxy_read_timeout (Standard 60 s), damit der Browser
+// eine Antwort von uns bekommt und kein 504 von nginx.
+export const BOT_READ_TIMEOUT_MS = 20_000;
+export const BOT_WRITE_TIMEOUT_MS = 45_000;
+
+/** fetch wurde von AbortSignal.timeout abgebrochen (beim Verbinden oder beim Lesen der Antwort) */
+export function isTimeoutError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'TimeoutError';
+}
+
+/** POST an die interne Bot-API (Docker-Netz) mit Dashboard-Token und Zeitlimit */
+export function postToBot(path: string, body: unknown, timeoutMs: number): Promise<Response> {
+  return fetch(`${BOT_INTERNAL_URL}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${DASHBOARD_TOKEN}`,
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+}
+
 async function rawCall(
   module: string,
   action: string,
@@ -58,20 +84,18 @@ async function rawCall(
   actingUserId?: string,
   lang?: string
 ) {
-  const res = await fetch(`${BOT_INTERNAL_URL}/api/dashboard/module/${encodeURIComponent(module)}/${encodeURIComponent(action)}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${DASHBOARD_TOKEN}`,
-    },
+  const res = await postToBot(
+    `/api/dashboard/module/${encodeURIComponent(module)}/${encodeURIComponent(action)}`,
     // lang: Sprache des Dashboards — der Bot antwortet mit Fehlern und Texten in dieser Sprache
-    body: JSON.stringify({ ...extra, guild_id: guildId, acting_user_id: actingUserId, lang }),
-  });
+    { ...extra, guild_id: guildId, acting_user_id: actingUserId, lang },
+    isReadAction(module, action) ? BOT_READ_TIMEOUT_MS : BOT_WRITE_TIMEOUT_MS,
+  );
 
   let data: any = null;
   try {
     data = await res.json();
-  } catch {
+  } catch (err) {
+    if (isTimeoutError(err)) throw err;   // Zeitlimit beim Lesen der Antwort: kein Fehler des Bots
     // keine JSON-Antwort (z. B. Proxy-Fehlerseite) — unten als Fehler behandelt
   }
 

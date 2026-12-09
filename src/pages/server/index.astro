@@ -1,13 +1,13 @@
 ---
 import DashboardLayout from '../../layouts/DashboardLayout.astro';
 import { getManageableGuilds } from '../../lib/manageableGuilds';
-import { getSession } from '../../lib/session';
+import { loadSession } from '../../lib/session';
 import { CLIENT_ID } from '../../lib/secrets';
 import { gotoUrl, parseGoto, takeGoto } from '../../lib/goto';
 
 const t = Astro.locals.t;
 
-const session = await getSession(Astro.cookies);
+const session = await loadSession(Astro.locals, Astro.cookies);
 const forceRefresh = Astro.url.searchParams.get('refresh') === '1';
 
 if (!session) {

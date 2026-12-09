@@ -18,6 +18,9 @@ export function isLoginError(value: string | null): value is LoginError {
 // (Fake-Discord); die Login-Weiterleitung unten zeigt immer auf das echte Discord.
 const DISCORD_API = process.env.DISCORD_API_BASE ?? 'https://discord.com/api';
 
+// Zeitlimit für jeden Aufruf an Discord — ohne hängt ein Request bei einem Discord-Ausfall unbegrenzt
+const DISCORD_TIMEOUT_MS = 10_000;
+
 export class DiscordApiError extends Error {
   status: number;
   retryAfter?: number;
@@ -31,6 +34,7 @@ export class DiscordApiError extends Error {
 export async function getDiscordUserGuilds(accessToken: string) {
   const res = await fetch(`${DISCORD_API}/users/@me/guilds`, {
     headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -78,6 +82,7 @@ export async function exchangeCodeForToken(code: string): Promise<DiscordTokenRe
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: body.toString(),
+    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -102,6 +107,7 @@ export async function refreshAccessToken(refreshToken: string): Promise<DiscordT
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: body.toString(),
+    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -117,6 +123,7 @@ export async function getDiscordUser(accessToken: string) {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
+    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
   });
 
   if (!res.ok) {

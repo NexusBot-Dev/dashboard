@@ -874,6 +874,7 @@
   "api_errors": {
     "rate_limited": "Muitas solicitações - aguarde um momento e tente novamente.",
     "bot_unreachable": "O Nexus está indisponível no momento. Tente novamente mais tarde.",
+    "bot_timeout": "O Nexus não respondeu a tempo. Se você alterou algo, pode ter sido salvo mesmo assim – recarregue a página e verifique.",
     "discord_unavailable": "O Discord não está respondendo no momento. Tente novamente mais tarde.",
     "guild_access_denied": "Você não tem permissão neste servidor (é necessário Administrador ou Gerenciar servidor).",
     "forbidden": "Você não tem permissão neste servidor (é necessário Administrador ou Gerenciar servidor).",

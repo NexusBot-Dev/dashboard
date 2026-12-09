@@ -172,6 +172,16 @@ export async function getSession(cookies: AstroCookies): Promise<SessionData | n
   };
 }
 
+/**
+ * Session höchstens einmal pro Request laden. Auf geschützten Pfaden hat die Middleware sie schon in
+ * locals abgelegt; öffentliche Seiten (Startseite) laden sie hier beim ersten Bedarf. Layout und Seite
+ * teilen sich das Ergebnis — sonst gäbe es pro Seitenaufruf mehrere DB-Abfragen (und ggf. Token-Refreshes).
+ */
+export async function loadSession(locals: App.Locals, cookies: AstroCookies): Promise<SessionData | null> {
+  if (locals.session === undefined) locals.session = await getSession(cookies);
+  return locals.session;
+}
+
 export async function clearSession(cookies: AstroCookies) {
   const sessionId = cookies.get(SESSION_COOKIE)?.value;
   if (sessionId) {

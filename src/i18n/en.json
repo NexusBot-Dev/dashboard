@@ -874,6 +874,7 @@
   "api_errors": {
     "rate_limited": "Too many requests - please wait a moment and try again.",
     "bot_unreachable": "Nexus is currently unreachable. Please try again later.",
+    "bot_timeout": "Nexus did not respond in time. If you changed something, it may still have been saved – please reload the page and check.",
     "discord_unavailable": "Discord is not responding right now. Please try again later.",
     "guild_access_denied": "You don't have permission on this server (Administrator or Manage Server required).",
     "forbidden": "You don't have permission on this server (Administrator or Manage Server required).",

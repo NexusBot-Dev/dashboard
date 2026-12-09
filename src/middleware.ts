@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
-import { getSession } from './lib/session';
-import { userHasGuildAccess } from './lib/guildAccess';
+import { loadSession } from './lib/session';
+import { isValidGuildId, userHasGuildAccess } from './lib/guildAccess';
+import { jsonResponse } from './lib/jsonResponse';
 import { getLang, t as translate } from './i18n';
 import { apiErrorMessage } from './lib/apiErrors';
 import { OWNER_DISCORD_ID } from './lib/secrets';
@@ -31,10 +32,7 @@ function extractModuleKey(pathname: string): string | null {
 }
 
 function jsonError(status: number, error: string): Response {
-  return new Response(JSON.stringify({ ok: false, error }), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  return jsonResponse({ ok: false, error }, status);
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -47,8 +45,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // Vor allem anderen (auch vor den öffentlichen Pfaden wie /api/set-lang und /auth/logout):
   // schreibende Anfragen nur von unseren eigenen Seiten, an die API nur als JSON.
+  const isApiRoute = pathname.startsWith('/api/');
+
   if (isWriteRequest(context.request)) {
-    const isApiRoute = pathname.startsWith('/api/');
     if (isForeignRequest(context.request, context.url, import.meta.env.SITE)) {
       return isApiRoute
         ? jsonError(403, apiErrorMessage(context.locals.t, 'invalid_request'))
@@ -69,48 +68,38 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return next();
   }
 
-  const session = await getSession(context.cookies);
+  const session = await loadSession(context.locals, context.cookies);
 
   if (!session) {
-    const isApiRoute = pathname.startsWith('/api/');
-    if (isApiRoute) {
-      return new Response(JSON.stringify({ ok: false, error: apiErrorMessage(context.locals.t, 'unauthorized') }), {
-        status: 401,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+    if (isApiRoute) return jsonError(401, apiErrorMessage(context.locals.t, 'unauthorized'));
     return context.redirect('/auth/login');
   }
-
-  context.locals.session = session;
 
   const isOwner = Boolean(OWNER_DISCORD_ID && session.discordUserId === OWNER_DISCORD_ID);
 
   const moduleKey = extractModuleKey(pathname);
   if (moduleKey && OWNER_ONLY_MODULE_KEYS.includes(moduleKey) && !isOwner) {
-    const isApiRoute = pathname.startsWith('/api/');
-    if (isApiRoute) {
-      return new Response(JSON.stringify({ ok: false, error: 'not_found' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+    if (isApiRoute) return jsonError(404, 'not_found');
     return new Response('Nicht gefunden.', { status: 404 });
   }
 
-  const guildId = extractGuildId(pathname);
-  if (guildId) {
+  // Jede Route mit [guildId] wird geprüft — über den Route-Parameter, nicht nur über das Pfadmuster.
+  // So ist auch eine neue Route unter einem anderen Präfix automatisch geschützt. Das Pfadmuster bleibt
+  // als Rückfall (z. B. /server/<id>/… ohne passende Route, also die 404-Seite).
+  const guildIdParam = context.params.guildId;
+  const guildId = guildIdParam ?? extractGuildId(pathname);
+  if (guildId !== null && guildId !== undefined) {
+    if (!isValidGuildId(guildId)) {
+      if (isApiRoute) return jsonError(400, apiErrorMessage(context.locals.t, 'invalid_request'));
+      return new Response('Nicht gefunden.', { status: 404 });
+    }
     const hasAccess = await userHasGuildAccess(session.accessToken, guildId);
     if (!hasAccess) {
-      const isApiRoute = pathname.startsWith('/api/');
-      if (isApiRoute) {
-        return new Response(JSON.stringify({ ok: false, error: apiErrorMessage(context.locals.t, 'forbidden') }), {
-          status: 403,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
+      if (isApiRoute) return jsonError(403, apiErrorMessage(context.locals.t, 'forbidden'));
       return context.redirect('/server');
     }
+    // Für die zweite Prüfung in den API-Endpunkten (isVerifiedGuild)
+    context.locals.verifiedGuildId = guildId;
   }
 
   return next();

@@ -5,6 +5,7 @@
 //   POST /__test/reset   { overrides?: { "<module>/<action>": { status, error } | { data } } }
 //   GET  /__test/calls   -> alle seit dem letzten Reset empfangenen Bot-Aufrufe
 //   GET  <Discord>/__test/calls -> alle Aufrufe an den Fake-Discord ({ path, token }), seit dem Start
+//   Token-Tausch mit Code „throttled-code“ -> 429 mit Retry-After: 1
 import http from 'node:http';
 import { BOT_PORT, DISCORD_PORT, DASHBOARD_SECRET, GUILD_ID, FOREIGN_GUILD_ID, SECOND_GUILD_ID, USER_ID, REVOKED_TOKEN_PREFIX } from './env.mjs';
 import { defaultBotData } from './fixtures.mjs';
@@ -78,6 +79,11 @@ const discord = http.createServer(async (req, res) => {
     const params = new URLSearchParams(raw);
     if (params.get('grant_type') === 'authorization_code' && params.get('code') === 'bad-code') {
       return send(res, 400, { error: 'invalid_grant' });
+    }
+    // Discord drosselt den Token-Endpunkt (pro IP): 429 mit kurzem Retry-After, damit folgende Tests nicht warten
+    if (params.get('code') === 'throttled-code') {
+      res.setHeader('Retry-After', '1');
+      return send(res, 429, { message: 'You are being rate limited.', retry_after: 1, global: false });
     }
     return send(res, 200, {
       access_token: 'e2e-login-access-token', refresh_token: 'e2e-login-refresh-token',

@@ -1,5 +1,5 @@
 import { CLIENT_ID, CLIENT_SECRET } from './secrets';
-import { discordBudget } from './discordBudget';
+import { discordBudget, RetryAfterBlock } from './discordBudget';
 
 // __Host-: andere Subdomains können den State nicht vorgeben (sonst Login in ein fremdes Konto möglich)
 export const OAUTH_STATE_COOKIE = '__Host-nexus_oauth_state';
@@ -32,10 +32,10 @@ export class DiscordApiError extends Error {
   }
 }
 
-/** Anfrage gar nicht erst gestellt: zu viele abgelehnte Antworten von Discord (src/lib/discordBudget.ts) */
+/** Anfrage gar nicht erst gestellt: zu viele abgelehnte Antworten oder Endpunkt gedrosselt (src/lib/discordBudget.ts) */
 export class DiscordPausedError extends DiscordApiError {
-  constructor() {
-    super('Anfragen an Discord pausiert (zu viele abgelehnte Antworten)', 503);
+  constructor(message = 'Anfragen an Discord pausiert (zu viele abgelehnte Antworten)') {
+    super(message, 503);
   }
 }
 
@@ -44,6 +44,22 @@ async function discordFetch(url: string, init: RequestInit): Promise<Response> {
   if (discordBudget.exhausted()) throw new DiscordPausedError();
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS) });
   discordBudget.record(res);
+  return res;
+}
+
+// Token-Tausch (Login) und Token-Refresh: Discord drosselt /oauth2/token pro IP, nicht pro Nutzer
+const tokenEndpointBlock = new RetryAfterBlock();
+
+async function tokenRequest(body: URLSearchParams): Promise<Response> {
+  if (tokenEndpointBlock.blocked()) throw new DiscordPausedError('Token-Endpunkt von Discord gedrosselt (429), Anfrage nicht gestellt');
+  const res = await discordFetch(`${DISCORD_API}/oauth2/token`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: body.toString(),
+  });
+  tokenEndpointBlock.record(res);
   return res;
 }
 
@@ -91,13 +107,7 @@ export async function exchangeCodeForToken(code: string): Promise<DiscordTokenRe
     redirect_uri: REDIRECT_URI,
   });
 
-  const res = await discordFetch(`${DISCORD_API}/oauth2/token`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: body.toString(),
-  });
+  const res = await tokenRequest(body);
 
   if (!res.ok) {
     const errText = await res.text();
@@ -115,13 +125,7 @@ export async function refreshAccessToken(refreshToken: string): Promise<DiscordT
     refresh_token: refreshToken,
   });
 
-  const res = await discordFetch(`${DISCORD_API}/oauth2/token`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: body.toString(),
-  });
+  const res = await tokenRequest(body);
 
   if (!res.ok) {
     const errText = await res.text();

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { dbQuery, guildPath, t, SESSION_COOKIE } from './support/helpers';
 import { DISCORD_URL, GUILD_ID, REVOKED_TOKEN_PREFIX, SESSION_ENCRYPTION_KEY, USER_ID } from './support/env.mjs';
-import { InvalidResponseBudget, isInvalidResponse } from '../../src/lib/discordBudget';
+import { InvalidResponseBudget, isInvalidResponse, RetryAfterBlock } from '../../src/lib/discordBudget';
 
 // Discord zählt abgelehnte Anfragen (401/403/429) gegen die IP; ab 10.000 in 10 Minuten ist sie gesperrt — auch für
 // den Bot, der über dieselbe IP rausgeht. Das Dashboard darf solche Anfragen nicht in Schleife auslösen lassen.
@@ -99,5 +99,72 @@ test.describe('Zähler für abgelehnte Antworten von Discord', () => {
     expect(budget.exhausted(start + 3_000)).toBe(true);
     expect(budget.exhausted(start + 9 * 60 * 1000)).toBe(true);
     expect(budget.exhausted(start + 10 * 60 * 1000 + 3_000)).toBe(false);
+  });
+});
+
+test.describe('Token-Endpunkt gedrosselt (429)', () => {
+  const STATE_COOKIE = '__Host-nexus_oauth_state';
+  const STATE = 'c'.repeat(64);
+
+  async function tokenCalls(): Promise<number> {
+    const calls: { path: string }[] = await (await fetch(`${DISCORD_URL}/__test/calls`)).json();
+    return calls.filter((c) => c.path === '/api/oauth2/token').length;
+  }
+
+  const callback = (request: APIRequestContext, code: string) =>
+    request.get(`/auth/callback/?code=${code}&state=${STATE}`, {
+      headers: { Cookie: `${STATE_COOKIE}=${STATE}` },
+      maxRedirects: 0,
+    });
+
+  test('Login: nach einer 429 fragt das Dashboard Discord erst nach Retry-After wieder', async ({ request }) => {
+    const before = await tokenCalls();
+    expect((await callback(request, 'throttled-code')).headers()['location']).toBe('/?login_error=failed');
+    expect(await tokenCalls()).toBe(before + 1);
+
+    // Weitere Callbacks (auch mit gültigem Code) gehen nicht mehr an Discord
+    for (let i = 0; i < 5; i++) {
+      expect((await callback(request, 'good-code')).headers()['location']).toBe('/?login_error=failed');
+    }
+    expect(await tokenCalls()).toBe(before + 1);
+
+    // Nach Retry-After (1 s im Fake) klappt der Login wieder
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    const res = await callback(request, 'good-code');
+    expect(res.headers()['location']).toBe('/');
+    expect(await tokenCalls()).toBe(before + 2);
+    const sessionId = (res.headers()['set-cookie'] ?? '').match(new RegExp(`${SESSION_COOKIE}=([0-9a-f]{64})`))?.[1];
+    expect(sessionId).toBeTruthy();
+    await dbQuery('DELETE FROM dashboard_sessions WHERE id = ?', [hashed(sessionId!)]);
+  });
+
+  test('Sperre: Dauer aus Retry-After, ohne Angabe 60 s, höchstens 1 h', () => {
+    const response = (status: number, retryAfter?: string) =>
+      ({ status, headers: new Headers(retryAfter ? { 'retry-after': retryAfter } : {}) });
+    const start = 1_800_000_000_000;
+
+    const block = new RetryAfterBlock();
+    block.record(response(400), start);
+    block.record(response(401), start);
+    expect(block.blocked(start)).toBe(false);   // nur 429 sperrt
+
+    block.record(response(429, '2.5'), start);
+    expect(block.blocked(start + 2_499)).toBe(true);
+    expect(block.blocked(start + 2_500)).toBe(false);
+
+    const noHeader = new RetryAfterBlock();
+    noHeader.record(response(429), start);
+    expect(noHeader.blocked(start + 59_999)).toBe(true);
+    expect(noHeader.blocked(start + 60_000)).toBe(false);
+
+    const huge = new RetryAfterBlock();
+    huge.record(response(429, '999999'), start);
+    expect(huge.blocked(start + 60 * 60 * 1000)).toBe(false);
+
+    // Eine spätere, kürzere 429 verkürzt die Sperre nicht
+    const longer = new RetryAfterBlock();
+    longer.record(response(429, '30'), start);
+    longer.record(response(429, '1'), start + 1_000);
+    expect(longer.blocked(start + 20_000)).toBe(true);
   });
 });

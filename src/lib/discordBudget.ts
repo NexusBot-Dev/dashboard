@@ -51,3 +51,28 @@ export class InvalidResponseBudget {
 }
 
 export const discordBudget = new InvalidResponseBudget(DASHBOARD_INVALID_BUDGET);
+
+// Ohne Retry-After (sollte Discord immer schicken): so lange warten. Obergrenze gegen unsinnige Werte.
+const DEFAULT_RETRY_AFTER_MS = 60 * 1000;
+const MAX_RETRY_AFTER_MS = 60 * 60 * 1000;
+
+/**
+ * Hat Discord einen Endpunkt mit 429 gedrosselt, fragt das Dashboard ihn bis zum Ende von Retry-After nicht mehr an.
+ * Jede weitere Anfrage brächte nur die nächste 429 — und die zählt gegen die IP, die sich Dashboard und Bot teilen.
+ * Für den Token-Tausch beim Login: Den kann jeder ohne Konto anstoßen (auth/callback.ts, Code und State frei wählbar).
+ */
+export class RetryAfterBlock {
+  private until = 0;
+
+  blocked(now = Date.now()): boolean {
+    return now < this.until;
+  }
+
+  /** Antwort verbuchen: nur 429 sperrt */
+  record(res: Pick<Response, 'status' | 'headers'>, now = Date.now()): void {
+    if (res.status !== 429) return;
+    const seconds = Number(res.headers.get('retry-after'));
+    const ms = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_AFTER_MS;
+    this.until = Math.max(this.until, now + Math.min(ms, MAX_RETRY_AFTER_MS));
+  }
+}

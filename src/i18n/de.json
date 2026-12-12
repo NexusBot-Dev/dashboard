@@ -439,7 +439,7 @@
     "module_welcome": "Welcome & Boosts",
     "module_reaction_roles": "Reaction Roles",
     "module_embeds": "Embeds",
-    "module_automod": "Automod",
+    "module_automod": "AutoMod",
     "module_giveaways": "Giveaways"
   },
   "footer": {
@@ -578,7 +578,7 @@
     "warn_truncated": "Es werden nur die neuesten 1000 Verwarnungen angezeigt."
   },
   "automod": {
-    "title": "Automod",
+    "title": "AutoMod",
     "subtitle": "Automatische Moderation über Discords native AutoMod-Engine sowie das Nexus Anti-Nuke Shield.",
     "tab_automod": "AutoMod",
     "tab_honeypot": "Honeypot",

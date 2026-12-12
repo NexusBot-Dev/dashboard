@@ -676,6 +676,7 @@
     "escalation_downgrade": "Ohne Premium ist nur die erste Stufe aktiv. Entferne die übrigen, um wieder speichern zu können (höchstens {max}).",
     "escalation_note": "Gezählt werden Verstöße gegen alle Nexus-Regeln außer dem Namensfilter. Verwarnungen landen in /warnings, Strikes verfallen nach 30 Tagen. Greifen mehrere Stufen gleichzeitig, gilt die letzte.",
     "shield_owner_only_hint": "Ausschalten kann nur der Serverbesitzer - damit ein gekaperter Account das Shield nicht vor einem Angriff abschalten kann.",
+    "honeypot_admin_only_hint": "Den Honeypot können nur Administratoren einrichten und ändern - er bestraft jeden, der dort schreibt, bis hin zum Bann.",
     "shield_bots_title": "Vertrauenswürdige Bots",
     "shield_bots_desc": "Bots auf der Whitelist bewertet das Shield nicht - z. B. Moderations-Bots, die oft kicken oder bannen. Nur Bots eintragen, denen du vertraust: Wird ein solcher Bot gekapert, greift das Shield bei ihm nicht.",
     "shield_bots_admin_only": "Bots ein- und austragen können nur der Serverbesitzer und Administratoren.",

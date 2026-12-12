@@ -56,8 +56,24 @@ test.describe('Übersicht', () => {
 
   test('ohne Honeypot gibt es den Erstellen-Button', async ({ page }) => {
     await page.goto(HONEYPOT_PAGE);
-    await expect(page.locator('#create-honeypot-btn')).toBeVisible();
+    await expect(page.locator('#create-honeypot-btn')).toBeEnabled();
+    await expect(page.locator('#honeypot-admin-hint')).toHaveCount(0);
     await expect(honeypotActive(page)).toBeHidden();
+  });
+
+  test('Honeypot ohne Administrator-Recht: gesperrt, mit Hinweis', async ({ page }) => {
+    // Der Bot prüft selbst (nur Administratoren, wie /honeypot) — die Seite soll gar nicht erst dazu einladen
+    await resetBot(withStatus({ honeypot_can_edit: false }));
+    await page.goto(HONEYPOT_PAGE);
+    await expect(page.locator('#honeypot-admin-hint')).toHaveText(t('automod.honeypot_admin_only_hint'));
+    await expect(page.locator('#create-honeypot-btn')).toBeDisabled();
+
+    await resetBot(withStatus({ honeypot_can_edit: false, honeypot_channel_id: CHANNELS[0].id }));
+    await page.reload();
+    await expect(page.locator('#delete-honeypot-btn')).toBeDisabled();
+    for (const id of ['#honeypot-title-input', '#honeypot-text-input', '#honeypot-punish-members', '#honeypot-punish-bots', '#honeypot-days']) {
+      await expect(page.locator(id)).toBeDisabled();
+    }
   });
 
   test('vorhandener Honeypot zeigt den Channel-Namen, unbekannter Channel die ID', async ({ page }) => {

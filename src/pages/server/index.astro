@@ -1,7 +1,8 @@
 ---
 import DashboardLayout from '../../layouts/DashboardLayout.astro';
 import { getManageableGuilds } from '../../lib/manageableGuilds';
-import { loadSession } from '../../lib/session';
+import { clearSession, loadSession } from '../../lib/session';
+import { DiscordApiError } from '../../lib/oauth';
 import { CLIENT_ID } from '../../lib/secrets';
 import { gotoUrl, parseGoto, takeGoto } from '../../lib/goto';
 
@@ -28,6 +29,11 @@ let error: string | null = null;
 try {
   guilds = await getManageableGuilds(session.accessToken, CLIENT_ID, forceRefresh);
 } catch (err) {
+  // Token von Discord abgelehnt: Session beenden, statt bei jedem Neuladen erneut zu fragen (src/middleware.ts)
+  if (err instanceof DiscordApiError && err.status === 401) {
+    await clearSession(Astro.cookies);
+    return Astro.redirect('/auth/login');
+  }
   console.error('Fehler beim Laden der Discord-Guilds:', err);
   error = t('server_picker.load_error');
 }

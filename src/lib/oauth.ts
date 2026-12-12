@@ -1,4 +1,5 @@
 import { CLIENT_ID, CLIENT_SECRET } from './secrets';
+import { discordBudget } from './discordBudget';
 
 // __Host-: andere Subdomains können den State nicht vorgeben (sonst Login in ein fremdes Konto möglich)
 export const OAUTH_STATE_COOKIE = '__Host-nexus_oauth_state';
@@ -31,10 +32,24 @@ export class DiscordApiError extends Error {
   }
 }
 
+/** Anfrage gar nicht erst gestellt: zu viele abgelehnte Antworten von Discord (src/lib/discordBudget.ts) */
+export class DiscordPausedError extends DiscordApiError {
+  constructor() {
+    super('Anfragen an Discord pausiert (zu viele abgelehnte Antworten)', 503);
+  }
+}
+
+/** Jeder Aufruf an Discord läuft hier durch: Zeitlimit, Zähler für abgelehnte Antworten, Pause bei zu vielen */
+async function discordFetch(url: string, init: RequestInit): Promise<Response> {
+  if (discordBudget.exhausted()) throw new DiscordPausedError();
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS) });
+  discordBudget.record(res);
+  return res;
+}
+
 export async function getDiscordUserGuilds(accessToken: string) {
-  const res = await fetch(`${DISCORD_API}/users/@me/guilds`, {
+  const res = await discordFetch(`${DISCORD_API}/users/@me/guilds`, {
     headers: { Authorization: `Bearer ${accessToken}` },
-    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -76,18 +91,17 @@ export async function exchangeCodeForToken(code: string): Promise<DiscordTokenRe
     redirect_uri: REDIRECT_URI,
   });
 
-  const res = await fetch(`${DISCORD_API}/oauth2/token`, {
+  const res = await discordFetch(`${DISCORD_API}/oauth2/token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: body.toString(),
-    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
   });
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Fehler beim Token-Austausch (${res.status}): ${errText}`);
+    throw new DiscordApiError(`Fehler beim Token-Austausch (${res.status}): ${errText}`, res.status);
   }
 
   return await res.json();
@@ -101,33 +115,31 @@ export async function refreshAccessToken(refreshToken: string): Promise<DiscordT
     refresh_token: refreshToken,
   });
 
-  const res = await fetch(`${DISCORD_API}/oauth2/token`, {
+  const res = await discordFetch(`${DISCORD_API}/oauth2/token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: body.toString(),
-    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
   });
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Fehler beim Token-Refresh (${res.status}): ${errText}`);
+    throw new DiscordApiError(`Fehler beim Token-Refresh (${res.status}): ${errText}`, res.status);
   }
 
   return await res.json();
 }
 
 export async function getDiscordUser(accessToken: string) {
-  const res = await fetch(`${DISCORD_API}/users/@me`, {
+  const res = await discordFetch(`${DISCORD_API}/users/@me`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
-    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
   });
 
   if (!res.ok) {
-    throw new Error('Fehler beim Abrufen des Nutzerprofils');
+    throw new DiscordApiError('Fehler beim Abrufen des Nutzerprofils', res.status);
   }
 
   return await res.json();

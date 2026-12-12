@@ -1,5 +1,7 @@
+import type { APIContext } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
-import { loadSession } from './lib/session';
+import { clearSession, loadSession } from './lib/session';
+import { DiscordApiError } from './lib/oauth';
 import { isValidGuildId, userHasGuildAccess } from './lib/guildAccess';
 import { jsonResponse } from './lib/jsonResponse';
 import { getLang, t as translate } from './i18n';
@@ -33,6 +35,30 @@ function extractModuleKey(pathname: string): string | null {
 
 function jsonError(status: number, error: string): Response {
   return jsonResponse({ ok: false, error }, status);
+}
+
+/**
+ * Discord hat die Serverliste nicht geliefert. Bei 401 kennt Discord das Token nicht mehr (z. B. Nexus unter
+ * „Autorisierte Apps“ entfernt): Session beenden — sonst fragt jeder weitere Request erneut, und jede 401 zählt
+ * Discord gegen die IP, die sich Dashboard und Bot teilen (src/lib/discordBudget.ts). Alles andere: 503.
+ */
+async function discordErrorResponse(
+  err: DiscordApiError,
+  context: APIContext,
+  isApiRoute: boolean,
+): Promise<Response> {
+  if (err.status === 401) {
+    await clearSession(context.cookies);
+    context.locals.session = null;
+    if (isApiRoute) return jsonError(401, apiErrorMessage(context.locals.t, 'unauthorized'));
+    return context.redirect('/auth/login');
+  }
+  console.warn(`Discord-Serverliste nicht verfügbar (${err.status}): ${err.message}`);
+  if (isApiRoute) return jsonError(503, apiErrorMessage(context.locals.t, 'discord_unavailable'));
+  return new Response(context.locals.t('api_errors.discord_unavailable'), {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '60' },
+  });
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -93,7 +119,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
       if (isApiRoute) return jsonError(400, apiErrorMessage(context.locals.t, 'invalid_request'));
       return new Response('Nicht gefunden.', { status: 404 });
     }
-    const hasAccess = await userHasGuildAccess(session.accessToken, guildId);
+    let hasAccess: boolean;
+    try {
+      hasAccess = await userHasGuildAccess(session.accessToken, guildId);
+    } catch (err) {
+      if (err instanceof DiscordApiError) return discordErrorResponse(err, context, isApiRoute);
+      throw err;
+    }
     if (!hasAccess) {
       if (isApiRoute) return jsonError(403, apiErrorMessage(context.locals.t, 'forbidden'));
       return context.redirect('/server');

@@ -2,7 +2,7 @@ import type { AstroCookies } from 'astro';
 import { randomBytes, createHash } from 'node:crypto';
 import pool from './db';
 import { encrypt, decrypt } from './crypto';
-import { refreshAccessToken } from './oauth';
+import { DiscordPausedError, refreshAccessToken } from './oauth';
 
 // __Host-: nur von dashboard.trynexus.de selbst setzbar (Secure, Path=/, ohne Domain) — eine andere
 // Subdomain kann uns so kein Session-Cookie unterschieben.
@@ -155,9 +155,15 @@ export async function getSession(cookies: AstroCookies): Promise<SessionData | n
       refreshToken = refreshed.refreshToken;
       expiresAt = refreshed.expiresAt;
     } catch (err) {
-      console.error('Token-Refresh fehlgeschlagen, beende Session:', err);
-      await pool.query('DELETE FROM dashboard_sessions WHERE id = ?', [sessionIdHash]);
-      return null;
+      // Anfragen an Discord gerade pausiert (src/lib/discordBudget.ts): Es ging nichts raus, und das bisherige
+      // Token gilt noch bis expiresAt — die Session bleibt, der Refresh kommt beim nächsten Request wieder dran.
+      if (err instanceof DiscordPausedError && expiresAt.getTime() > Date.now()) {
+        console.warn('Token-Refresh verschoben (Anfragen an Discord pausiert)');
+      } else {
+        console.error('Token-Refresh fehlgeschlagen, beende Session:', err);
+        await pool.query('DELETE FROM dashboard_sessions WHERE id = ?', [sessionIdHash]);
+        return null;
+      }
     }
   }
 

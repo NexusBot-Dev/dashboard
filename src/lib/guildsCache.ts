@@ -12,6 +12,11 @@ interface CacheEntry {
 const cache = new Map<string, CacheEntry>();
 const pendingRequests = new Map<string, Promise<any[]>>();
 const blockedUntil = new Map<string, number>();
+// Tokens, die Discord mit 401 abgelehnt hat (z. B. Nexus unter „Autorisierte Apps“ entfernt): nicht noch einmal
+// fragen, gültig wird so ein Token nie wieder (die Stunde begrenzt nur, wie lange wir es uns merken).
+// Jede 401 zählt Discord gegen unsere IP (src/lib/discordBudget.ts) — die Session endet in der Middleware.
+const rejectedTokens = new Map<string, number>();
+const REJECTED_TTL_MS = 60 * 60 * 1000;
 
 const TTL_MS = 5 * 60 * 1000;             // so lange gelten die Daten als frisch
 const MAX_STALE_MS = 10 * 60 * 1000;      // so lange darf bei Discord-Problemen der alte Stand dienen
@@ -25,6 +30,13 @@ export async function getCachedUserGuilds(
 ): Promise<any[]> {
   const now = Date.now();
   const key = tokenKey(accessToken);
+
+  const rejectedUntil = rejectedTokens.get(key);
+  if (rejectedUntil !== undefined) {
+    if (rejectedUntil > now) throw new DiscordApiError('Token von Discord abgelehnt', 401);
+    rejectedTokens.delete(key);
+  }
+
   const cached = cache.get(key);
   const age = cached ? now - cached.fetchedAt : Infinity;
 
@@ -82,6 +94,12 @@ async function _fetchAndCacheGuilds(accessToken: string): Promise<any[]> {
           console.warn(`Discord 429 auf /users/@me/guilds, Abrufe für dieses Token pausiert (${seconds}s)`);
         } else if (err.status === 401) {
           cache.delete(key);
+          rejectedTokens.set(key, Date.now() + REJECTED_TTL_MS);
+          while (rejectedTokens.size > MAX_ENTRIES) {
+            const oldest = rejectedTokens.keys().next().value;
+            if (oldest === undefined) break;
+            rejectedTokens.delete(oldest);
+          }
         }
       }
       throw err;

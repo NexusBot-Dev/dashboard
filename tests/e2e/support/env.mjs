@@ -28,6 +28,8 @@ export const GUILD_ID = '100000000000000001';        // User ist Owner, Bot ist 
 export const FOREIGN_GUILD_ID = '100000000000000002'; // User ist Mitglied ohne Rechte
 export const SECOND_GUILD_ID = '100000000000000003';  // User ist Owner, Bot ist (noch) nicht drauf
 export const SESSION_ID = 'e2e-test-session';        // Roh-Wert des Session-Cookies
+// Access-Tokens mit diesem Anfang kennt Discord nicht mehr (Nexus unter „Autorisierte Apps“ entfernt): 401
+export const REVOKED_TOKEN_PREFIX = 'e2e-revoked-';
 
 /** Umgebung für den Dashboard-Server (node dist/server/entry.mjs) */
 export function appEnv() {

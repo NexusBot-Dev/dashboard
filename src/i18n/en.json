@@ -676,6 +676,7 @@
     "escalation_downgrade": "Without Premium only the first level is active. Remove the others to save again (at most {max}).",
     "escalation_note": "Violations of all Nexus rules except the name filter count. Warnings go to /warnings, strikes expire after 30 days. If several levels trigger at once, the last one applies.",
     "shield_owner_only_hint": "Only the server owner can turn it off - so a compromised account can't disable the Shield before an attack.",
+    "honeypot_admin_only_hint": "Only administrators can set up and change the honeypot - it punishes anyone who writes there, up to a ban.",
     "shield_bots_title": "Trusted bots",
     "shield_bots_desc": "The Shield doesn't score whitelisted bots - e.g. moderation bots that kick or ban a lot. Only add bots you trust: if such a bot gets compromised, the Shield won't stop it.",
     "shield_bots_admin_only": "Only the server owner and administrators can add or remove bots.",

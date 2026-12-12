@@ -676,6 +676,7 @@
     "escalation_downgrade": "Sem Premium só o primeiro nível está ativo. Remova os outros para salvar novamente (no máximo {max}).",
     "escalation_note": "Contam as infrações de todas as regras do Nexus, exceto o filtro de nomes. Advertências vão para /warnings, infrações expiram após 30 dias. Se vários níveis forem acionados ao mesmo tempo, vale o último.",
     "shield_owner_only_hint": "Apenas o dono do servidor pode desativá-lo - assim uma conta comprometida não consegue desligar o Shield antes de um ataque.",
+    "honeypot_admin_only_hint": "Apenas administradores podem configurar e alterar o honeypot - ele pune qualquer pessoa que escreva lá, até com banimento.",
     "shield_bots_title": "Bots de confiança",
     "shield_bots_desc": "O Shield não pontua bots na lista de permissões - ex.: bots de moderação que expulsam ou banem com frequência. Adicione apenas bots em que confia: se um deles for comprometido, o Shield não o impedirá.",
     "shield_bots_admin_only": "Apenas o dono do servidor e administradores podem adicionar ou remover bots.",

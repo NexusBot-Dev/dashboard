@@ -1,0 +1,13 @@
+---
+// Text mit Server-Emojis (<:name:id>) als Bilder, wie Discord sie zeigt. Alles andere bleibt reiner Text (kein innerHTML).
+import { splitCustomEmojis } from '../lib/emoji';
+
+interface Props {
+  text: string;
+}
+
+const parts = splitCustomEmojis(Astro.props.text);
+---
+{parts.map((part) => typeof part === 'string'
+  ? part
+  : <img src={part.url} alt={`:${part.name}:`} title={`:${part.name}:`} class="emoji-inline" loading="lazy" />)}

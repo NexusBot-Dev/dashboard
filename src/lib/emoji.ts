@@ -32,3 +32,33 @@ export function customEmojiUrl(code: string): string | null {
 
 /** Name aus <:name:id> (für alt-Texte) */
 export const customEmojiName = (code: string) => CUSTOM_EMOJI_REGEX.exec(code)?.[2] ?? null;
+
+// Server-Emojis mitten im Text (Panel-Namen, Kategorien): Discord-Namen sind 2–32 Zeichen aus \w, IDs Snowflakes
+const CUSTOM_EMOJI_IN_TEXT = /<(a?):(\w{2,32}):(\d{15,20})>/g;
+
+export interface EmojiPart {
+  name: string;
+  url: string;
+}
+
+/** Text in Textstücke und Server-Emojis zerlegen — zum Darstellen ohne innerHTML (src/components/EmojiText.astro) */
+export function splitCustomEmojis(text: string): (string | EmojiPart)[] {
+  const parts: (string | EmojiPart)[] = [];
+  let last = 0;
+  for (const match of text.matchAll(CUSTOM_EMOJI_IN_TEXT)) {
+    const [code, animated, name, id] = match;
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    parts.push({ name, url: `https://cdn.discordapp.com/emojis/${id}.${animated ? 'gif' : 'png'}` });
+    last = match.index + code.length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
+/** Für Stellen ohne Bilder (<option>, confirm()): <:name:id> → :name: */
+export const plainEmojiText = (text: string) => text.replace(CUSTOM_EMOJI_IN_TEXT, (_code, _animated, name) => `:${name}:`);
+
+/** Schon HTML-escapter Text (&lt;:name:id&gt;) → <img>. Nur \w und Ziffern gelangen ins Attribut. */
+export const escapedCustomEmojisToHtml = (html: string) =>
+  html.replace(/&lt;(a?):(\w{2,32}):(\d{15,20})&gt;/g, (_code, animated, name, id) =>
+    `<img src="https://cdn.discordapp.com/emojis/${id}.${animated ? 'gif' : 'png'}" alt=":${name}:" title=":${name}:" class="emoji-inline">`);

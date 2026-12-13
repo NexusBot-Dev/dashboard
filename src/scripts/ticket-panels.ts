@@ -2,6 +2,7 @@
 // je Kategorie (Tab „Kategorien“). Geprüft wird endgültig im Bot (dashboard/tickets.py): Limit, Textlängen,
 // Kategorien. Nutzereingaben landen nur über value/textContent im DOM.
 import { renderDiscordMarkdown } from '../lib/discordMarkdown';
+import { plainEmojiText } from '../lib/emoji';
 import { byId, type DashboardApi } from './dashboard-api';
 
 export interface PanelInfo {
@@ -106,7 +107,7 @@ function setupPanelEditor(api: DashboardApi, i18n: PanelsI18n, panels: PanelInfo
   list.querySelectorAll<HTMLButtonElement>('[data-remove-panel]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const panel = byRow(btn);
-      if (!panel || !confirm(fill(i18n.confirmDeletePanelTemplate, 'name', panel.name))) return;
+      if (!panel || !confirm(fill(i18n.confirmDeletePanelTemplate, 'name', plainEmojiText(panel.name)))) return;
       btn.disabled = true;
       try {
         await api.callModuleAction('tickets', 'delete-panel', { panel_id: panel.id });

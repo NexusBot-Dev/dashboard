@@ -1,3 +1,5 @@
+import { escapedCustomEmojisToHtml } from './emoji';
+
 export function renderDiscordMarkdown(text: string): string {
   let out = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -6,6 +8,13 @@ export function renderDiscordMarkdown(text: string): string {
   out = out.replace(/```([\s\S]*?)```/g, (_m, code) => {
     codeBlocks.push(code);
     return `%%CB${codeBlocks.length - 1}%%`;
+  });
+
+  // Server-Emojis herauslösen, bevor Markdown greift — sonst würden z. B. „__“ im Namen zu Unterstreichung
+  const emojis: string[] = [];
+  out = out.replace(/&lt;a?:\w{2,32}:\d{15,20}&gt;/g, (code) => {
+    emojis.push(code);
+    return `%%EM${emojis.length - 1}%%`;
   });
 
   out = out.replace(/`([^`\n]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-700 text-xs">$1</code>');
@@ -39,6 +48,8 @@ export function renderDiscordMarkdown(text: string): string {
     (_m, i) =>
       `<pre class="bg-slate-700 rounded p-2 text-xs overflow-x-auto my-1"><code>${codeBlocks[Number(i)]}</code></pre>`,
   );
+
+  out = out.replace(/%%EM(\d+)%%/g, (_m, i) => escapedCustomEmojisToHtml(emojis[Number(i)]));
 
   return out.replace(/\n/g, '<br>');
 }

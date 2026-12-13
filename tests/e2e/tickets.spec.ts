@@ -109,6 +109,38 @@ const secondPanel = {
 const editPanel = (page: Page, id = SUPPORT.id) => page.locator(`[data-edit-panel="${id}"]`).click();
 
 test.describe('Panels', () => {
+  test('Server-Emojis in Namen erscheinen als Bild, in Auswahllisten als :name:', async ({ page }) => {
+    const emoji = '<:nexus_ticket:1558920153163370596>';
+    await resetBot({
+      ...panelsWith({ panels: [{ ...SUPPORT, name: `${emoji} Support Center` }, secondPanel], premium_active: true }),
+      'tickets/list-categories': { data: { ...defaultBotData['tickets/list-categories'], categories: [
+        { ...defaultBotData['tickets/list-categories'].categories[0], name: '<a:party_wrench:1558920153163370597> Technik' },
+      ] } },
+    });
+    await page.goto(guildPath('tickets/#panel'));
+    const row = page.locator(`[data-panel-row="${SUPPORT.id}"]`);
+    await expect(row.locator('img[alt=":nexus_ticket:"]'))
+      .toHaveAttribute('src', 'https://cdn.discordapp.com/emojis/1558920153163370596.png');
+    await expect(row.locator('img[alt=":party_wrench:"]'))   // animiert: gif
+      .toHaveAttribute('src', 'https://cdn.discordapp.com/emojis/1558920153163370597.gif');
+    await expect(row).toContainText('Support Center');
+    await expect(row).not.toContainText('<:nexus_ticket:');
+
+    await openTab(page, 'categories');
+    const category = page.locator('[data-category-row="1"]');
+    await expect(category.locator('img[alt=":party_wrench:"]')).toBeVisible();
+    await expect(page.locator(`#category-panel-1 option[value="${SUPPORT.id}"]`)).toHaveText(':nexus_ticket: Support Center');
+  });
+
+  test('Vorschau der Panel-Beschreibung zeigt Server-Emojis als Bild', async ({ page }) => {
+    await page.goto(guildPath('tickets/#panel'));
+    await editPanel(page);
+    await page.locator('#tickets-textarea').fill('Hilfe <:nexus_ticket:1558920153163370596> **hier**');
+    const preview = page.locator('#tickets-preview');
+    await expect(preview.locator('img[alt=":nexus_ticket:"]')).toBeVisible();
+    await expect(preview.locator('strong')).toHaveText('hier');
+  });
+
   test('Liste zeigt Kanal, Link, Kategorien und das Limit', async ({ page }) => {
     await page.goto(guildPath('tickets/#panel'));
     await expect(page.getByRole('tab', { name: t('tickets.tab_panel') })).toBeVisible();

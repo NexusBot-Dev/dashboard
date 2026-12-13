@@ -5,6 +5,8 @@ import { parseModules } from '../../../../lib/modules';
 import Badge from '../../../../components/Badge.astro';
 import Tabs from '../../../../components/Tabs.astro';
 import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
+import EmojiText from '../../../../components/EmojiText.astro';
+import { plainEmojiText } from '../../../../lib/emoji';
 import pool from '../../../../lib/db';
 import { callGuildAction } from '../../../../lib/botApi';
 import type { GuildChannel } from '../../../../lib/channels';
@@ -124,7 +126,8 @@ const panelTextLimits = panelsResult?.limits ?? { name: 100, title: 256, descrip
 const channelName = (id: string | null) => (id ? channels.find((c) => c.id === id)?.name ?? null : null);
 const panelLabel = (panel: Panel) => {
   const name = channelName(panel.channel_id);
-  return panel.message_id && name ? `${panel.name} (#${name})` : panel.name;
+  const panelName = plainEmojiText(panel.name);   // <option> kann keine Bilder
+  return panel.message_id && name ? `${panelName} (#${name})` : panelName;
 };
 const panelLink = (panel: Panel) =>
   panel.channel_id && panel.message_id ? `https://discord.com/channels/${guildId}/${panel.channel_id}/${panel.message_id}` : null;
@@ -309,7 +312,7 @@ const i18n = {
             <div class="p-3 rounded-lg border border-slate-800" data-panel-row={panel.id}>
               <div class="flex items-center justify-between gap-4">
                 <div class="min-w-0">
-                  <span class="text-sm font-medium text-white">{panel.name}</span>
+                  <span class="text-sm font-medium text-white"><EmojiText text={panel.name} /></span>
                   <span class="ml-2 text-xs text-slate-400">{panel.mode === 'dropdown' ? t('tickets.panel_mode_dropdown') : t('tickets.panel_mode_buttons')}</span>
                 </div>
                 <div class="flex items-center gap-3 flex-shrink-0">
@@ -331,7 +334,7 @@ const i18n = {
               </p>
               <p class="mt-1 text-xs" data-panel-categories>
                 {panel.category_ids.length > 0
-                  ? <span class="text-slate-400">{t('tickets.panel_categories', { names: panel.category_ids.map((id) => categoryNames.get(id) ?? `#${id}`).join(', ') })}</span>
+                  ? <span class="text-slate-400"><EmojiText text={t('tickets.panel_categories', { names: panel.category_ids.map((id) => categoryNames.get(id) ?? `#${id}`).join(', ') })} /></span>
                   : <span class="text-amber-400">{t('tickets.panel_no_categories')}</span>}
               </p>
             </div>
@@ -427,7 +430,7 @@ const i18n = {
           {categories.map((cat) => (
             <div class="p-3 rounded-lg border border-slate-800" data-category-row={cat.id} data-category-name={cat.name} data-role-ids={JSON.stringify(cat.role_ids)}>
               <div class="flex items-center justify-between gap-4">
-                <span class="text-sm font-medium text-white">{cat.name}</span>
+                <span class="text-sm font-medium text-white"><EmojiText text={cat.name} /></span>
                 <div class="flex items-center gap-3 flex-shrink-0">
                   <button type="button" data-edit-category={cat.id} disabled={!botOnline} class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline disabled:opacity-50">{t('common.edit')}</button>
                   <button type="button" data-remove-category={cat.id} disabled={!botOnline} class="text-xs font-medium text-red-400 hover:underline disabled:opacity-50">{t('common.delete')}</button>
@@ -441,7 +444,7 @@ const i18n = {
                   <label for={`category-panel-${cat.id}`} class="text-xs text-slate-400">{t('tickets.category_panel_label')}</label>
                   <select id={`category-panel-${cat.id}`} data-category-panel={cat.id} data-initial={String(cat.panel_id ?? '')} disabled={!panelsAvailable} class="px-2 py-1 rounded-lg border border-slate-700 bg-slate-900 text-white text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
                     <option value="" selected={!cat.panel_id}>{t('tickets.category_panel_none')}</option>
-                    {panels.map((panel) => <option value={String(panel.id)} selected={panel.id === cat.panel_id}>{panel.name}</option>)}
+                    {panels.map((panel) => <option value={String(panel.id)} selected={panel.id === cat.panel_id}>{plainEmojiText(panel.name)}</option>)}
                   </select>
                   <span data-category-no-panel class={`text-xs text-amber-400${cat.panel_id ? ' hidden' : ''}`}>{t('tickets.category_no_panel_hint')}</span>
                 </div>
@@ -451,7 +454,7 @@ const i18n = {
                   <label for={`category-form-${cat.id}`} class="text-xs text-slate-400">{t('tickets.category_form_label')}</label>
                   <select id={`category-form-${cat.id}`} data-category-form={cat.id} data-initial={String(cat.form_id ?? '')} class="px-2 py-1 rounded-lg border border-slate-700 bg-slate-900 text-white text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
                     <option value="" selected={!cat.form_id}>{t('tickets.category_form_default')}</option>
-                    {forms.map((f) => <option value={String(f.id)} selected={f.id === cat.form_id}>{f.name}</option>)}
+                    {forms.map((f) => <option value={String(f.id)} selected={f.id === cat.form_id}>{plainEmojiText(f.name)}</option>)}
                   </select>
                 </div>
               )}
@@ -470,7 +473,7 @@ const i18n = {
             <div id="category-panel-field" class="mb-3 max-w-sm">
               <label for="category-panel-select" class={labelClass}>{t('tickets.category_panel_label')}</label>
               <select id="category-panel-select" class={inputClass}>
-                {panels.map((panel) => <option value={String(panel.id)}>{panel.name}</option>)}
+                {panels.map((panel) => <option value={String(panel.id)}>{plainEmojiText(panel.name)}</option>)}
                 <option value="">{t('tickets.category_panel_none')}</option>
               </select>
             </div>
@@ -517,7 +520,7 @@ const i18n = {
             <div class="p-3 rounded-lg border border-slate-800" data-form-row={form.id}>
               <div class="flex items-center justify-between gap-4">
                 <div class="min-w-0">
-                  <span class="text-sm font-medium text-white">{form.name}</span>
+                  <span class="text-sm font-medium text-white"><EmojiText text={form.name} /></span>
                   <span class="ml-2 text-xs text-slate-400">{form.field_count === 1 ? t('tickets.forms.field_one') : t('tickets.forms.field_many', { count: form.field_count })}</span>
                 </div>
                 <div class="flex items-center gap-3 flex-shrink-0">

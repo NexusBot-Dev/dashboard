@@ -135,6 +135,14 @@ textarea::-webkit-resizer {
 .emoji-twemoji {
   font-family: Twemoji, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 }
+/* Server-Emojis (<:name:id>) mitten im Text: so hoch wie die Schrift, wie in Discord */
+.emoji-inline {
+  display: inline-block;
+  width: 1.375em;
+  height: 1.375em;
+  object-fit: contain;
+  vertical-align: -0.3em;
+}
 
 /* Emoji-Auswahl: breit genug für alle 10 Kategorie-Tabs (Server-Emojis + 9 Standard) */
 emoji-picker.nexus-emoji-picker {

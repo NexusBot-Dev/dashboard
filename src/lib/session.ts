@@ -9,6 +9,9 @@ import { DiscordPausedError, refreshAccessToken } from './oauth';
 export const SESSION_COOKIE = '__Host-nexus_session_id';
 // Alter Name vor dem __Host--Präfix; wird nicht mehr gelesen, nur noch beim Login/Logout entfernt
 const LEGACY_SESSION_COOKIE = 'nexus_session_id';
+// Höchstdauer einer Session ab Login — für das Cookie im Browser und die Session in der DB. Der Token-Refresh
+// verlängert nur das Discord-Token (expires_at), nicht die Session: Ein abgegriffener Cookie-Wert taugt so
+// höchstens bis 7 Tage nach dem Login, auch wenn ihn jemand regelmäßig benutzt.
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 const REFRESH_THRESHOLD_MS = 24 * 60 * 60 * 1000; // 1 Tag
@@ -126,11 +129,15 @@ export async function getSession(cookies: AstroCookies): Promise<SessionData | n
   if (!sessionId) return null;
   const sessionIdHash = hashSessionId(sessionId);
 
-  const [rows] = await pool.query('SELECT * FROM dashboard_sessions WHERE id = ?', [sessionIdHash]);
+  // Alter in SQL vergleichen: created_at setzt die DB (DEFAULT current_timestamp) in ihrer eigenen Zeitzone
+  const [rows] = await pool.query(
+    'SELECT *, created_at < NOW() - INTERVAL ? SECOND AS too_old FROM dashboard_sessions WHERE id = ?',
+    [MAX_AGE_SECONDS, sessionIdHash]
+  );
   const row = (rows as any[])[0];
   if (!row) return null;
 
-  if (new Date(row.expires_at).getTime() < Date.now()) {
+  if (Number(row.too_old) === 1 || new Date(row.expires_at).getTime() < Date.now()) {
     await pool.query('DELETE FROM dashboard_sessions WHERE id = ?', [sessionIdHash]);
     return null;
   }

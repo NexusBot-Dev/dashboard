@@ -143,3 +143,55 @@ test.describe('Cookies mit __Host-Präfix', () => {
     expect(await dbQuery('SELECT 1 FROM dashboard_sessions WHERE id = ?', [hash(ownId)])).toHaveLength(0);
   });
 });
+
+test.describe('Höchstdauer der Session', () => {
+  // Der Token-Refresh verlängert nur das Discord-Token. Die Session selbst endet 7 Tage nach dem Login — wie das
+  // Cookie im Browser. Ein abgegriffener Cookie-Wert lässt sich so nicht endlos weiterbenutzen.
+  const hash = (id: string) => createHash('sha256').update(id).digest('hex');
+
+  /** Session wie nach einem Login vor `ageHours` Stunden; das Discord-Token gilt noch `tokenHours` Stunden */
+  async function sessionFrom(sessionId: string, ageHours: number, tokenHours: number) {
+    await dbQuery(
+      `INSERT INTO dashboard_sessions (id, discord_user_id, username, global_name, access_token, refresh_token, expires_at, created_at)
+       SELECT ?, discord_user_id, username, global_name, access_token, refresh_token,
+              NOW() + INTERVAL ? HOUR, NOW() - INTERVAL ? HOUR
+       FROM dashboard_sessions WHERE id = ?`,
+      [hash(sessionId), tokenHours, ageHours, hash(SESSION_ID)],
+    );
+    return { Cookie: `${SESSION_COOKIE}=${sessionId}` };
+  }
+
+  async function sessionRow(sessionId: string) {
+    return (await dbQuery('SELECT expires_at, created_at FROM dashboard_sessions WHERE id = ?', [hash(sessionId)]))[0];
+  }
+
+  test('nach 7 Tagen ist Schluss, obwohl das Discord-Token noch gilt', async ({ request }) => {
+    const headers = await sessionFrom('e2e-old-session', 7 * 24 + 1, 5 * 24);
+    const res = await request.get(guildPath(''), { headers, maxRedirects: 0 });
+    expect(res.status()).toBe(302);
+    expect(res.headers()['location']).toBe('/auth/login');
+    expect(await sessionRow('e2e-old-session')).toBeUndefined();
+
+    // Auch die API nimmt sie nicht mehr an
+    const api = await request.post(ACTION, { headers: { ...headers, ...SAME_ORIGIN }, data: '{"closure_timeout_hours":12}' });
+    expect(api.status()).toBe(401);
+    expect(await botCalls(BOT_KEY)).toHaveLength(0);
+  });
+
+  test('der Token-Refresh verlängert die Session nicht', async ({ request }) => {
+    // 6 Tage alt, Token läuft in 12 Stunden ab → wird beim Aufruf erneuert
+    const headers = await sessionFrom('e2e-refresh-session', 6 * 24, 12);
+    const before = await sessionRow('e2e-refresh-session');
+    const res = await request.get(guildPath(''), { headers, maxRedirects: 0 });
+    expect(res.status()).toBe(200);
+    const after = await sessionRow('e2e-refresh-session');
+    expect(new Date(after.expires_at).getTime()).toBeGreaterThan(new Date(before.expires_at).getTime());   // erneuert
+    expect(new Date(after.created_at).getTime()).toBe(new Date(before.created_at).getTime());             // Login bleibt
+
+    // Einen Tag später (Login jetzt 7 Tage + 1 Stunde her) ist trotz frischem Token Schluss
+    await dbQuery('UPDATE dashboard_sessions SET created_at = created_at - INTERVAL 25 HOUR WHERE id = ?', [hash('e2e-refresh-session')]);
+    const later = await request.get(guildPath(''), { headers, maxRedirects: 0 });
+    expect(later.status()).toBe(302);
+    expect(await sessionRow('e2e-refresh-session')).toBeUndefined();
+  });
+});

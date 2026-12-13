@@ -1,5 +1,5 @@
 import type { APIContext } from 'astro';
-import { defineMiddleware } from 'astro:middleware';
+import { defineMiddleware, sequence } from 'astro:middleware';
 import { clearSession, loadSession } from './lib/session';
 import { DiscordApiError } from './lib/oauth';
 import { isValidGuildId, userHasGuildAccess } from './lib/guildAccess';
@@ -10,6 +10,7 @@ import { OWNER_DISCORD_ID } from './lib/secrets';
 import { OWNER_ONLY_MODULE_KEYS } from './config';
 import { isForeignRequest, isJsonContentType, isWriteRequest } from './lib/requestGuard';
 import { parseGoto, rememberGoto } from './lib/goto';
+import { withContentSecurityPolicy } from './lib/csp';
 
 function isPublicPath(pathname: string): boolean {
   if (pathname === '/') return true;
@@ -61,7 +62,7 @@ async function discordErrorResponse(
   });
 }
 
-export const onRequest = defineMiddleware(async (context, next) => {
+const guard = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
 
   // Sprache gilt für ALLE Requests, auch public paths (Login-Seite etc.)
@@ -136,3 +137,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   return next();
 });
+
+// Content-Security-Policy für jede HTML-Seite (src/lib/csp.ts). Nicht im Dev-Server: Vite lädt dort Skripte inline.
+const contentSecurityPolicy = defineMiddleware(async (_context, next) => {
+  const response = await next();
+  return import.meta.env.PROD ? withContentSecurityPolicy(response) : response;
+});
+
+export const onRequest = sequence(contentSecurityPolicy, guard);

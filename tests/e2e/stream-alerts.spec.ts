@@ -1198,8 +1198,11 @@ test.describe('Streamplan: Text & Bild (Premium)', () => {
     expect(body.image.startsWith('/9j/')).toBe(true);   // JPEG
     expect(body.image.length).toBeLessThan(900_000);     // klein genug für den Bot (höchstens 1 MiB pro Anfrage)
     const size = await page.evaluate(async (b64) => {
-      const bitmap = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${b64}`)).blob());
-      return [bitmap.width, bitmap.height];
+      // Als Bild laden statt per fetch: Die CSP (src/lib/csp.ts) erlaubt data: nur für Bilder
+      const img = new Image();
+      img.src = `data:image/jpeg;base64,${b64}`;
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight];
     }, body.image);
     expect(size).toEqual([1600, 640]);   // doppelte Mindestgröße: scharf auf hochauflösenden Bildschirmen
 

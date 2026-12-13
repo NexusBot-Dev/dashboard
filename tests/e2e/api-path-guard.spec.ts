@@ -17,6 +17,7 @@ test.beforeEach(async ({ context, page }) => {
   await resetBot();
   await login(context);
   await page.goto(guildPath(''));
+  await page.waitForLoadState('networkidle');   // z. B. die Hinweise der Kopfleiste (guild/health-issues)
   await resetBot();   // Aufrufe beim Seitenaufbau nicht mitzählen
 });
 

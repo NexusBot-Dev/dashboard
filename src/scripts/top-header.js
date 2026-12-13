@@ -1,6 +1,6 @@
 // Kopfleiste (src/components/TopHeader.astro): Benutzermenü, Sprache, Serverwechsel, Benachrichtigungen.
 // Unverändert aus dem früheren <script is:inline> übernommen — als eigene Datei gebündelt, damit die
-// Content-Security-Policy ohne 'unsafe-inline' auskommt (src/lib/csp.ts). Reines JavaScript, nicht typgeprüft.
+// Content-Security-Policy ohne 'unsafe-inline' auskommt (nginx, siehe tests/e2e/support/csp.mjs). Reines JavaScript, nicht typgeprüft.
 function initUserDropdown() {
   const btn = document.getElementById('user-menu-btn');
   const dropdown = document.getElementById('user-dropdown');

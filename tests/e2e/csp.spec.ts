@@ -1,10 +1,12 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { guildPath, login, resetBot } from './support/helpers';
 import { GUILD_ID } from './support/env.mjs';
+import { applyProductionCsp } from './support/csp.mjs';
 
-// Content-Security-Policy (src/lib/csp.ts): Skripte nur als Datei von uns selbst, kein Inline-JavaScript.
-// Eingeschleustes <script> oder onerror=… (XSS) liefe dann nicht. Hier: Die Richtlinie ist gesetzt, und keine Seite
-// braucht etwas, das sie verbietet — sonst ginge die Seite still kaputt.
+// Content-Security-Policy: Skripte nur als Datei von uns selbst, kein Inline-JavaScript. Eingeschleustes <script>
+// oder onerror=… (XSS) liefe dann nicht. Den Header setzt in Produktion nginx; in den Tests login() bzw.
+// applyProductionCsp (tests/e2e/support/csp.mjs). Hier: Keine Seite braucht etwas, das die Richtlinie verbietet —
+// sonst ginge die Seite still kaputt.
 
 const PAGES = [
   '/server/', '', 'settings/', 'automod/', 'levels/', 'tickets/', 'embeds/', 'welcome/', 'stream-alerts/',
@@ -31,15 +33,13 @@ test.beforeEach(async () => {
   await resetBot();
 });
 
-test('jede Seite bekommt die Richtlinie, ohne Inline-Skripte', async ({ context, request }) => {
+test('keine Seite enthält Inline-Skripte, und den Header setzt nicht das Dashboard', async ({ context, request }) => {
   await login(context);
   const cookie = (await context.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
   for (const path of PAGES) {
     const res = await request.get(url(path), { headers: { Cookie: cookie } });
     expect(res.status(), path).toBe(200);
-    const csp = res.headers()['content-security-policy'];
-    expect(csp, path).toContain("script-src 'self'");
-    expect(csp.match(/script-src[^;]*/)![0], path).not.toContain('unsafe-inline');
+    expect(res.headers()['content-security-policy'], path).toBeUndefined();   // nur an einer Stelle: nginx
     const html = await res.text();
     const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].filter((m) => m[1].trim());
     expect(inline.map((m) => m[0].slice(0, 80)), path).toEqual([]);
@@ -79,9 +79,10 @@ test('Kopfleiste funktioniert, auch nach Seitenwechseln ohne Neuladen', async ({
 test('Startseite ohne Login', async ({ browser }) => {
   const context = await browser.newContext();
   const violations = await recordViolations(context);
+  await applyProductionCsp(context);
   const page = await context.newPage();
   const res = await page.goto('/');
-  expect(res!.headers()['content-security-policy']).toContain("script-src 'self'");
+  expect(res!.headers()['content-security-policy']).toContain("script-src 'self'");   // Richtlinie greift
   await page.waitForLoadState('networkidle');
   expect(violations).toEqual([]);
   await context.close();

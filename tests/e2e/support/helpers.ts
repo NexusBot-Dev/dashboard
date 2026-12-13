@@ -3,6 +3,7 @@ import path from 'node:path';
 import mysql from 'mysql2/promise';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { APP_URL, BOT_URL, DB, GUILD_ID, SESSION_ID, USER_ID } from './env.mjs';
+import { applyProductionCsp } from './csp.mjs';
 
 type BotCall = { key: string; body: any };
 type Override = { status?: number; error: string } | { data: unknown };
@@ -20,6 +21,8 @@ export const SESSION_COOKIE = '__Host-nexus_session_id';
 export async function login(context: BrowserContext, sessionId = SESSION_ID) {
   // __Host- verlangt Secure und Path=/; mit `url` statt domain/path lässt Chromium das nicht zu
   await context.addCookies([{ name: SESSION_COOKIE, value: sessionId, domain: new URL(APP_URL).hostname, path: '/', secure: true }]);
+  // Eingeloggte Tests laufen unter der CSP aus Produktion (setzt dort nginx): Blockiert sie ein Skript, fällt es auf
+  await applyProductionCsp(context);
 }
 
 /** POST wie von unseren eigenen Seiten: echtes fetch im Browser, mit Origin und Sec-Fetch-Site */

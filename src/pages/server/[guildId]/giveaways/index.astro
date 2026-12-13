@@ -5,6 +5,7 @@ import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
 import pool from '../../../../lib/db';
 import { callGuildAction } from '../../../../lib/botApi';
 import { intlLocale } from '../../../../i18n';
+import type { GuildChannel } from '../../../../lib/channels';
 
 const { guildId } = Astro.params;
 const t = Astro.locals.t;
@@ -45,7 +46,7 @@ let guildName = `Server ${guildId}`;
 let guildIconUrl: string | null = null;
 let active: Giveaway[] = [];
 let history: Giveaway[] = [];
-let channels: { id: string; name: string }[] = [];
+let channels: GuildChannel[] = [];
 let limits = { max_prize: 200, max_description: 2000, max_winners: 20 };
 let botOnline = true;
 
@@ -151,7 +152,7 @@ const labelClass = 'block text-xs font-medium text-slate-300 mb-1.5';
           <select id="gw-channel" name="channel_id" required disabled={channels.length === 0} class={inputClass}>
             <option value="" disabled selected>{t('giveaways.channel_placeholder')}</option>
             {channels.map((ch) => (
-              <option value={ch.id}>#{ch.name}</option>
+              <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden}>#{ch.name}</option>
             ))}
           </select>
         </div>

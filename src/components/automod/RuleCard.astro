@@ -5,6 +5,7 @@
 import CharCounter from '../CharCounter.astro';
 import Switch from '../Switch.astro';
 import { partnerLink, PRESETS, ruleSummary, timeoutLabel, timeoutOptions, type RuleData, type RuleKind, type RuleLimits, type RuleTexts } from '../../lib/automodRules';
+import type { GuildChannel } from '../../lib/channels';
 
 interface Props {
   kind: RuleKind;
@@ -17,7 +18,7 @@ interface Props {
   limits: RuleLimits;
   texts: RuleTexts;
   roles: { id: string; name: string }[];
-  channels: { id: string; name: string }[];
+  channels: GuildChannel[];
   botOnline: boolean;
 }
 
@@ -177,7 +178,7 @@ const channelOptions = rule ? [...channels, ...rule.exempt_channel_ids.filter((i
                 <p class={labelClass}>{t('automod.exempt_channels_label', { max: limits.exempt_channels })}</p>
                 <div class={listClass} data-field="exempt_channel_ids" data-type="checks">
                   {channelOptions.map((c) => (
-                    <label class={checkClass}><input type="checkbox" value={c.id} checked={rule.exempt_channel_ids.includes(c.id)} class="accent-primary-500" />#{c.name}</label>
+                    <label class:list={[checkClass, { hidden: 'hidden' in c && c.hidden && !rule.exempt_channel_ids.includes(c.id) }]}><input type="checkbox" value={c.id} checked={rule.exempt_channel_ids.includes(c.id)} class="accent-primary-500" />#{c.name}</label>
                   ))}
                 </div>
               </div>

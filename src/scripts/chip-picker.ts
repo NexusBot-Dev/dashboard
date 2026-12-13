@@ -12,6 +12,7 @@ export interface PickerItem {
   chip: string;     // Text im Chip
   option: string;   // Text in der Auswahl
   group?: string;   // Überschrift der optgroup; ohne: Einträge direkt in der Auswahl
+  hidden?: boolean; // nur als Chip, nicht zum Hinzufügen (Kanal, den der User nicht sehen darf)
 }
 
 export interface PickerOptions {
@@ -77,7 +78,7 @@ export function setupChipPicker(api: DashboardApi, opts: PickerOptions) {
 
   function renderSelect() {
     select!.replaceChildren(new Option(opts.placeholder, ''));
-    const free = items.filter((item) => !ids.includes(item.id));
+    const free = items.filter((item) => !ids.includes(item.id) && !item.hidden);
     if (opts.groups) {
       opts.groups.forEach((groupLabel) => {
         const inGroup = free.filter((item) => item.group === groupLabel);

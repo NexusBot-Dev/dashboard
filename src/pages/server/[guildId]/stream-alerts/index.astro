@@ -15,6 +15,7 @@ import type { ServerEmoji } from '../../../../lib/emoji';
 import { callGuildAction } from '../../../../lib/botApi';
 import { MESSAGE_MAX_LENGTH, PLATFORM_META, PLATFORM_TABS, channelLabel, subscriptionLabel } from '../../../../lib/streamPlatforms';
 import { SCHEDULE_IMAGE_HEIGHT, SCHEDULE_IMAGE_WIDTH, SCHEDULE_MAX_TEXT_LENGTH, SCHEDULE_TEXT_PLACEHOLDERS, scheduleCanToggle, scheduleLimitNote, type ScheduleOverview, type ScheduleTexts } from '../../../../lib/streamSchedule';
+import type { GuildChannel } from '../../../../lib/channels';
 
 const { guildId } = Astro.params;
 const moduleEnabled = (await getModuleStates(guildId!).catch(() => null))?.stream_alerts ?? false;
@@ -22,7 +23,7 @@ const t = Astro.locals.t;
 
 let guildName = `Server ${guildId}`;
 let guildIconUrl: string | null = null;
-let channels: { id: string; name: string }[] = [];
+let channels: GuildChannel[] = [];
 let roles: { id: string; name: string }[] = [];
 let subscriptions: Record<string, Subscription[]> = { twitch: [], youtube: [], kick: [] };
 let pingRoles: Record<string, string | null> = { all: null, twitch: null, youtube: null, kick: null };
@@ -295,7 +296,7 @@ const pageConfig = {
             <div>
               <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.target_channel_label')}</label>
               <select id="new-sub-channel" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
-                {channels.map((ch) => <option value={ch.id} data-channel-name={ch.name}>#{ch.name}</option>)}
+                {channels.map((ch) => <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} data-channel-name={ch.name}>#{ch.name}</option>)}
               </select>
             </div>
           </div>

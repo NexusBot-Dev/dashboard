@@ -7,11 +7,12 @@ import Tabs from '../../../../components/Tabs.astro';
 import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
 import pool from '../../../../lib/db';
 import { callGuildAction } from '../../../../lib/botApi';
+import type { GuildChannel } from '../../../../lib/channels';
 
 const { guildId } = Astro.params;
 const t = Astro.locals.t;
 
-type Channel = { id: string; name: string };
+type Channel = GuildChannel;
 type Role = { id: string; name: string };
 type Category = { id: number; name: string; role_ids: string[]; roles: Role[]; form_id?: number | null; panel_id?: number | null };
 type Panel = {
@@ -357,7 +358,7 @@ const i18n = {
               <label for="panel-channel-select" class={labelClass}>{t('tickets.target_channel_label')}</label>
               <select id="panel-channel-select" class={inputClass}>
                 <option value="">{t('tickets.panel_channel_none')}</option>
-                {channels.map((ch) => <option value={ch.id}>#{ch.name}</option>)}
+                {channels.map((ch) => <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden}>#{ch.name}</option>)}
               </select>
               <p class="mt-1.5 text-xs text-slate-400">{t('tickets.panel_channel_hint')}</p>
             </div>
@@ -605,7 +606,7 @@ const i18n = {
             <select id="log-channel-select" aria-label={t('tickets.log_channel_title')} data-initial={logChannelId ?? ''} disabled={!botOnline} class={inputClass}>
               <option value="" selected={!logChannelId}>{t('common.no_channel')}</option>
               {logChannelId && !channels.some((c) => c.id === logChannelId) && <option value={logChannelId} selected>{logChannelId}</option>}
-              {channels.map((ch) => <option value={ch.id} selected={ch.id === logChannelId}>#{ch.name}</option>)}
+              {channels.map((ch) => <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === logChannelId}>#{ch.name}</option>)}
             </select>
           </div>
           <button id="save-log-channel-btn" type="button" disabled class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">

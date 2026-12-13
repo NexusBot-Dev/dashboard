@@ -6,6 +6,7 @@ import { callGuildAction } from '../../../../lib/botApi';
 import { intlLocale } from '../../../../i18n';
 import { getCachedUserGuilds } from '../../../../lib/guildsCache';
 import { PREMIUM_STORE_URL } from '../../../../config';
+import type { GuildChannel } from '../../../../lib/channels';
 
 const { guildId } = Astro.params;
 const t = Astro.locals.t;
@@ -32,7 +33,7 @@ async function getPremiumInfo(id: string) {
 const settingsPromise = getGuildSettings(guildId!);
 const premiumPromise = getPremiumInfo(guildId!);
 
-let channels: { id: string; name: string }[] = [];
+let channels: GuildChannel[] = [];
 let guildName = `Server ${guildId}`;
 let guildIconUrl: string | null = null;
 let botNickname: string | null = null;
@@ -262,7 +263,7 @@ const i18n = {
             <select name="log_channel_id" data-field data-initial={settings.log_channel_id ?? ''} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
               <option value="">{t('common.no_channel')}</option>
               {channels.map((ch) => (
-                <option value={ch.id} selected={ch.id === settings.log_channel_id}>#{ch.name}</option>
+                <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === settings.log_channel_id}>#{ch.name}</option>
               ))}
             </select>
           ) : (
@@ -276,7 +277,7 @@ const i18n = {
             <select name="rules_channel_id" data-field data-initial={settings.rules_channel_id ?? ''} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
               <option value="">{t('common.no_channel')}</option>
               {channels.map((ch) => (
-                <option value={ch.id} selected={ch.id === settings.rules_channel_id}>#{ch.name}</option>
+                <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === settings.rules_channel_id}>#{ch.name}</option>
               ))}
             </select>
           ) : (
@@ -290,7 +291,7 @@ const i18n = {
             <select name="welcome_channel_id" data-field data-initial={settings.welcome_channel_id ?? ''} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
               <option value="">{t('common.no_channel')}</option>
               {channels.map((ch) => (
-                <option value={ch.id} selected={ch.id === settings.welcome_channel_id}>#{ch.name}</option>
+                <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === settings.welcome_channel_id}>#{ch.name}</option>
               ))}
             </select>
           ) : (
@@ -304,7 +305,7 @@ const i18n = {
             <select name="boost_channel_id" data-field data-initial={settings.boost_channel_id ?? ''} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
               <option value="">{t('common.no_channel')}</option>
               {channels.map((ch) => (
-                <option value={ch.id} selected={ch.id === settings.boost_channel_id}>#{ch.name}</option>
+                <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === settings.boost_channel_id}>#{ch.name}</option>
               ))}
             </select>
           ) : (
@@ -321,7 +322,7 @@ const i18n = {
           >
             <option value="">{t('common.no_channel')}</option>
             {channels.map((ch) => (
-              <option value={ch.id} selected={ch.id === settings.ticket_log_channel_id}>#{ch.name}</option>
+              <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === settings.ticket_log_channel_id}>#{ch.name}</option>
             ))}
           </select>
         </div>
@@ -356,7 +357,7 @@ const i18n = {
             <select name="announcement_channel_id" data-field data-initial={settings.announcement_channel_id ?? ''} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
               <option value="">{t('common.no_channel')}</option>
               {channels.map((ch) => (
-                <option value={ch.id} selected={ch.id === settings.announcement_channel_id}>#{ch.name}</option>
+                <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === settings.announcement_channel_id}>#{ch.name}</option>
               ))}
             </select>
           ) : (

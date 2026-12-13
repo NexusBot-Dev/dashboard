@@ -6,6 +6,11 @@ export const GREETING_STYLE = {
   style: 'embed', title: null, image_url: null, color: null, mention_user: false, wait_for_rules: false, tier_message: false,
 };
 
+// Zweiter Dashboard-User mit eigener Session (channel-visibility.spec.ts)
+export const MODERATOR_ID = '500000000000000002';
+// Platzhalter des Bots (translations/de.py: dash_hidden_channel)
+export const HIDDEN_CHANNEL_NAME = '(versteckter Kanal)';
+
 export const CHANNELS = [
   { id: '200000000000000001', name: 'support' },
   { id: '200000000000000002', name: 'ticket-logs' },
@@ -83,7 +88,12 @@ export const defaultBotData = {
     online: true, hierarchy_ok: true, boost_tier: 1, boost_count: 3,
     uptime_since: '2026-01-01T00:00:00+00:00',
   },
-  'guild/channels': { channels: CHANNELS },
+  // Wie der echte Bot: Kanäle, die der eingeloggte User nicht sehen darf, kommen ohne Namen. Der Test-User (Owner)
+  // sieht alles; jeder andere User (MODERATOR_ID) sieht #ticket-logs nicht.
+  'guild/channels': (body) => ({
+    channels: CHANNELS.map((ch) => (body.acting_user_id !== MODERATOR_ID || ch.id !== CHANNELS[1].id
+      ? ch : { id: ch.id, name: HIDDEN_CHANNEL_NAME, hidden: true })),
+  }),
   'guild/roles': { roles: ROLES },
   'guild/health-issues': { issues: [] },   // Glocke im Header, auf jeder Seite
   'guild/leave': (body) => ({ left: true, deleted: body.delete_now === true }),   // Danger Zone (Settings)

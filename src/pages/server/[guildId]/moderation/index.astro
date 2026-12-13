@@ -3,7 +3,8 @@ import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import Badge from '../../../../components/Badge.astro';
 import Tabs from '../../../../components/Tabs.astro';
 import pool from '../../../../lib/db';
-import { callGuildAction } from '../../../../lib/botApi';
+import { BotApiError, callGuildAction } from '../../../../lib/botApi';
+import { apiErrorMessage } from '../../../../lib/apiErrors';
 import { intlLocale } from '../../../../i18n';
 
 const { guildId } = Astro.params;
@@ -49,8 +50,21 @@ if (info.status === 'fulfilled') {
 if (bansResult.status === 'fulfilled') bans = bansResult.value.bans;
 if (timeoutsResult.status === 'fulfilled') timeouts = timeoutsResult.value.timeouts;
 if (warningsResult.status === 'fulfilled') warnings = warningsResult.value;
+
+// Lehnt der Bot eine Liste ab (400), steht der Grund bei der Liste: z. B. darf die Bannliste nur sehen, wer selbst
+// bannen darf — „Server verwalten“ allein reicht nicht. Sonst (Bot nicht erreichbar, 500) der allgemeine Hinweis.
+function refusal(result: PromiseSettledResult<unknown>): string | null {
+  if (result.status !== 'rejected' || !(result.reason instanceof BotApiError) || result.reason.status !== 400) return null;
+  return apiErrorMessage(t, result.reason.code);
+}
+const bansRefusal = refusal(bansResult);
+const timeoutsRefusal = refusal(timeoutsResult);
+const warningsRefusal = refusal(warningsResult);
+
 // Hinweis oben nur, wenn der Bot wirklich nichts liefert — sonst steht der Fehler bei der Liste
-const botOnline = info.status === 'fulfilled' && (bans !== null || timeouts !== null || warnings !== null);
+const botOnline = info.status === 'fulfilled' && (
+  bans !== null || timeouts !== null || warnings !== null || Boolean(bansRefusal || timeoutsRefusal || warningsRefusal)
+);
 
 const entryCount = (n: number) => `${n} ${n === 1 ? t('moderation.entry_singular') : t('moderation.entry_plural')}`;
 const memberCount = (n: number) => `${n} ${n === 1 ? t('moderation.warn_member_singular') : t('moderation.warn_member_plural')}`;
@@ -145,7 +159,7 @@ const pageConfig = { guildId, i18n };
         />
       </div>
 
-      {!bans && <p class="text-sm text-amber-400 py-4">{t('moderation.list_unavailable')}</p>}
+      {!bans && <p class="text-sm text-amber-400 py-4" data-list-error="bans">{bansRefusal ?? t('moderation.list_unavailable')}</p>}
       <p class:list={['text-sm text-slate-400 py-4', { hidden: !bans || bans.length > 0 }]} data-empty-list="bans">{t('moderation.no_bans')}</p>
       <div class="space-y-3 max-h-[420px] overflow-y-auto pr-1" data-list="bans">
         {(bans ?? []).map((ban) => (
@@ -188,7 +202,7 @@ const pageConfig = { guildId, i18n };
         />
       </div>
 
-      {!timeouts && <p class="text-sm text-amber-400 py-4">{t('moderation.list_unavailable')}</p>}
+      {!timeouts && <p class="text-sm text-amber-400 py-4" data-list-error="timeouts">{timeoutsRefusal ?? t('moderation.list_unavailable')}</p>}
       <p class:list={['text-sm text-slate-400 py-4', { hidden: !timeouts || timeouts.length > 0 }]} data-empty-list="timeouts">{t('moderation.no_timeouts')}</p>
       <div class="space-y-3 max-h-[420px] overflow-y-auto pr-1" data-list="timeouts">
         {(timeouts ?? []).map((to) => (
@@ -235,7 +249,7 @@ const pageConfig = { guildId, i18n };
         />
       </div>
 
-      {!warnings && <p class="text-sm text-amber-400 py-4">{t('moderation.list_unavailable')}</p>}
+      {!warnings && <p class="text-sm text-amber-400 py-4" data-list-error="warnings">{warningsRefusal ?? t('moderation.list_unavailable')}</p>}
       {warnings?.truncated && <p class="text-sm text-amber-400 mb-4" data-warn-truncated>{t('moderation.warn_truncated')}</p>}
       <p class:list={['text-sm text-slate-400 py-4', { hidden: !warnings || warnings.members.length > 0 }]} data-empty-list="warnings">{t('moderation.no_warnings')}</p>
       <div class="space-y-3" data-list="warnings">

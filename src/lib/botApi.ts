@@ -25,6 +25,9 @@ const RETRY_MAX_WAIT_MS = 2000;
 const RETRY_GIVE_UP_AFTER_S = 3;
 
 const CACHEABLE = new Set(['guild/info', 'guild/channels', 'guild/roles', 'guild/emojis']);
+// Antwort hängt vom eingeloggten User ab: Kanäle, die er nicht sehen darf, kommen ohne Namen (Platzhalter in seiner
+// Sprache). Pro User und Sprache zwischenspeichern, sonst bekäme ein Moderator die Liste eines Admins.
+const PER_USER = new Set(['guild/channels']);
 
 const cache = new Map<string, { data: unknown; at: number }>();
 const inflight = new Map<string, Promise<unknown>>();
@@ -147,7 +150,9 @@ export async function callBotModuleAction(
     return callWithRetry(module, action, guildId, extra, actingUserId, lang);
   }
 
-  const key = `${guildId}:${module}/${action}`;
+  const key = PER_USER.has(`${module}/${action}`)
+    ? `${guildId}:${actingUserId ?? '-'}:${lang ?? '-'}:${module}/${action}`
+    : `${guildId}:${module}/${action}`;
 
   // 1. Frischer Cache-Hit
   const hit = cache.get(key);

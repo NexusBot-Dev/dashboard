@@ -7,10 +7,11 @@ import CharCount from './CharCount.astro';
 import UploadsFields from './UploadsFields.astro';
 import type { ServerEmoji } from '../../lib/emoji';
 import { MESSAGE_MAX_LENGTH } from '../../lib/streamPlatforms';
+import type { GuildChannel } from '../../lib/channels';
 
 interface Props {
   platform: string;
-  channels: { id: string; name: string }[];
+  channels: GuildChannel[];
   emojis: ServerEmoji[];
 }
 
@@ -26,7 +27,7 @@ const id = (field: string) => `edit-${platform}-${field}`;
     <div>
       <label for={id('channel')} class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.target_channel_label')}</label>
       <select id={id('channel')} class={FIELD}>
-        {channels.map((ch) => <option value={ch.id} data-channel-name={ch.name}>#{ch.name}</option>)}
+        {channels.map((ch) => <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} data-channel-name={ch.name}>#{ch.name}</option>)}
       </select>
     </div>
     <div>

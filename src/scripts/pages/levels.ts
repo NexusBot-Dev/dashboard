@@ -10,6 +10,7 @@ interface ExcludeTarget {
   name: string;
   type: 'category' | 'channel';
   category: string | null;
+  hidden?: boolean;   // Kanal, den der User nicht sehen darf: Name ist ein Platzhalter, nicht zum Hinzufügen
 }
 
 interface ExcludeRole {
@@ -159,6 +160,7 @@ function setupXpExclude(api: DashboardApi, config: LevelsConfig) {
       chip: (item.type === 'category' ? '📁 ' : '#') + item.name,
       option: item.type === 'category' ? item.name : `#${item.name}${item.category ? ` · ${item.category}` : ''}`,
       group: item.type === 'category' ? i18n.excludeGroupCategories : i18n.excludeGroupChannels,
+      hidden: item.hidden,
     })),
     groups: [i18n.excludeGroupCategories, i18n.excludeGroupChannels],
     ids: config.exclude.ids,

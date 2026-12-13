@@ -12,6 +12,7 @@ import pool from '../../../../lib/db';
 import { callGuildAction } from '../../../../lib/botApi';
 import { renderPreview } from '../../../../lib/discordMarkdown';
 import { intlLocale } from '../../../../i18n';
+import type { GuildChannel } from '../../../../lib/channels';
 
 const { guildId } = Astro.params;
 const moduleStates = await getModuleStates(guildId!).catch(() => null);
@@ -47,7 +48,7 @@ const botInfoPromise = (async () => {
       callGuildAction(Astro, 'welcome', 'list', guildId!),
       callGuildAction(Astro, 'boosts', 'list', guildId!),
     ]);
-    return { ok: true as const, info, channels: channelsResult.channels as { id: string; name: string }[], welcomeList: welcomeList as MessageList, boostList: boostList as MessageList };
+    return { ok: true as const, info, channels: channelsResult.channels as GuildChannel[], welcomeList: welcomeList as MessageList, boostList: boostList as MessageList };
   } catch {
     return { ok: false as const };
   }
@@ -186,7 +187,7 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
             <label for="welcome-channel-select" class={LABEL}>{t('welcome.welcome_channel_label')}</label>
             <select id="welcome-channel-select" data-initial={settings.welcome_channel_id ?? ''} disabled={!botOnline} class={SELECT}>
               <option value="">{t('common.no_channel')}</option>
-              {channels.map((ch) => <option value={ch.id} selected={ch.id === settings.welcome_channel_id}>#{ch.name}</option>)}
+              {channels.map((ch) => <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === settings.welcome_channel_id}>#{ch.name}</option>)}
             </select>
           </div>
           <button type="button" data-role="save" disabled class={SAVE_BTN}>{t('common.save')}</button>
@@ -236,7 +237,7 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
             <label for="goodbye-channel-select" class={LABEL}>{t('welcome.goodbye_channel_label')}</label>
             <select id="goodbye-channel-select" data-initial={settings.goodbye_channel_id ?? ''} disabled={!botOnline} class={SELECT}>
               <option value="">{t('common.no_channel')}</option>
-              {channels.map((ch) => <option value={ch.id} selected={ch.id === settings.goodbye_channel_id}>#{ch.name}</option>)}
+              {channels.map((ch) => <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === settings.goodbye_channel_id}>#{ch.name}</option>)}
             </select>
           </div>
           <button id="save-goodbye-btn" type="button" disabled class={SAVE_BTN}>{t('common.save')}</button>
@@ -307,7 +308,7 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
               <!-- Ohne eigenen Boost-Channel nutzt der Bot den Welcome-Channel (cogs/boosts.py) — das sichtbar machen -->
               <option value="">{welcomeChannelName ? t('boost.same_as_welcome', { channel: `#${welcomeChannelName}` }) : t('common.no_channel')}</option>
               {channels.map((ch) => (
-                <option value={ch.id} selected={ch.id === settings.boost_channel_id}>#{ch.name}</option>
+                <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === settings.boost_channel_id}>#{ch.name}</option>
               ))}
             </select>
           </div>

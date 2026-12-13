@@ -14,6 +14,7 @@ import pool from '../../../../lib/db';
 import { callGuildAction } from '../../../../lib/botApi';
 import { intlLocale } from '../../../../i18n';
 import { renderPreview } from '../../../../lib/discordMarkdown';
+import type { GuildChannel } from '../../../../lib/channels';
 
 const { guildId } = Astro.params;
 const moduleEnabled = (await getModuleStates(guildId!).catch(() => null))?.automod ?? false;
@@ -22,7 +23,7 @@ const lang = Astro.locals.lang;
 
 let guildName = `Server ${guildId}`;
 let guildIconUrl: string | null = null;
-let channels: { id: string; name: string }[] = [];
+let channels: GuildChannel[] = [];
 let roles: { id: string; name: string }[] = [];
 let status: {
   spam_enabled: boolean; mentions_enabled: boolean; keywords_enabled: boolean;

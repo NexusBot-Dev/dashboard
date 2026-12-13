@@ -8,6 +8,7 @@ import Switch from '../../../../components/Switch.astro';
 import pool from '../../../../lib/db';
 import { callGuildAction } from '../../../../lib/botApi';
 import { intlLocale } from '../../../../i18n';
+import type { GuildChannel } from '../../../../lib/channels';
 
 const { guildId } = Astro.params;
 const moduleEnabled = (await getModuleStates(guildId!).catch(() => null))?.levels ?? false;
@@ -27,7 +28,7 @@ let voiceXpEnabled = false;
 let voiceXpMin = 5;
 let voiceXpMax = 8;
 let allRoles: { id: string; name: string; color: number }[] = [];
-let channels: { id: string; name: string }[] = [];
+let channels: GuildChannel[] = [];
 let levelupChannelId = '';
 let excludedIds: string[] = [];
 let excludeTargets: { id: string; name: string; type: 'category' | 'channel'; category: string | null }[] = [];
@@ -185,7 +186,7 @@ const pageConfig = {
       <select id="levelup-channel-select" data-initial={levelupChannelId} disabled={!botOnline} class="w-full sm:w-80 px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
         <option value="" selected={levelupChannelId === ''}>{t('levels.levelup_channel_default')}</option>
         {channels.map((ch) => (
-          <option value={ch.id} selected={ch.id === levelupChannelId}>#{ch.name}</option>
+          <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} selected={ch.id === levelupChannelId}>#{ch.name}</option>
         ))}
       </select>
       <div class="mt-4">

@@ -8,8 +8,10 @@ import { navigateToArea, openArea } from './support/welcome-areas';
 // Bereich „Aussehen“ für Willkommen, Abschied und Boosts (components/GreetingStyle.astro, scripts/greeting-style.ts).
 
 const PREVIEW_NAME = 'Test User';   // global_name der Test-Session
-const GIF = 'https://img.test/hallo.gif';
-const BROKEN = 'https://img.test/kaputt.gif';
+// Bekannter Hoster: lädt die Vorschau sofort (src/lib/imageHosts.ts). img.test ist dagegen eine fremde Domain.
+const GIF = 'https://i.imgur.com/hallo.gif';
+const BROKEN = 'https://i.imgur.com/kaputt.gif';
+const FOREIGN = 'https://img.test/fremd.gif';
 // 1×1 PNG für die Bild-Vorschau
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -45,8 +47,10 @@ test.beforeEach(async ({ context, page }) => {
   await setPremium(false);
   await dbQuery('UPDATE guild_settings SET welcome_channel_id = ?, color = NULL WHERE guild_id = ?', [CHANNELS[0].id, GUILD_ID]);
   await login(context);
-  await page.route('https://img.test/**', (route) =>
-    route.request().url() === BROKEN ? route.fulfill({ status: 404, body: '' }) : route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+  for (const pattern of ['https://img.test/**', 'https://i.imgur.com/**']) {
+    await page.route(pattern, (route) =>
+      route.request().url() === BROKEN ? route.fulfill({ status: 404, body: '' }) : route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+  }
 });
 
 test.afterAll(async () => {
@@ -342,3 +346,97 @@ for (const { how, navigate } of [{ how: 'direkt aufgerufen', navigate: false }, 
     }
   });
 }
+
+
+// ── Bilder von fremden Domains: erst auf Wunsch laden ─────────────────────────────────────────────────────────
+// Sonst sähe der Server hinter der Bild-URL die IP-Adresse jedes Admins, der die Seite öffnet.
+
+test.describe('Bild von fremder Domain', () => {
+  /** Alle Anfragen des Browsers an img.test mitschreiben */
+  const watchForeign = (page: Page) => {
+    const requests: string[] = [];
+    page.on('request', (request) => { if (request.url().startsWith('https://img.test/')) requests.push(request.url()); });
+    return requests;
+  };
+  const savedForeign = () => resetBot({ 'greetings/get-styles': { data: { premium: false, styles: {
+    welcome: { ...GREETING_STYLE, image_url: FOREIGN }, boost: { ...GREETING_STYLE, image_url: FOREIGN }, goodbye: { ...GREETING_STYLE },
+  } } } });
+  const gateText = t('greeting_style.image_gate_text').replace('{host}', 'img.test');
+
+  test('gespeichert: beim Öffnen keine Anfrage, nur der Hinweis mit Domain', async ({ page }) => {
+    await savedForeign();
+    const requests = watchForeign(page);
+    await openArea(page, 'welcome');
+    const s = styleArea(page, 'welcome');
+    await expect(s.role('image-gate')).toBeVisible();
+    await expect(s.role('image-gate-text')).toHaveText(gateText);
+    await expect(s.embedImage).toBeHidden();
+    await expect(s.embedImage).not.toHaveAttribute('src', /./);
+    await expect(s.image).toHaveValue(FOREIGN);   // der Link selbst bleibt unverändert
+    await page.waitForLoadState('networkidle');
+    expect(requests).toEqual([]);
+  });
+
+  test('„Vorschau laden“ ohne Haken: einmalig, nach Neuladen wieder gesperrt', async ({ page }) => {
+    await savedForeign();
+    const requests = watchForeign(page);
+    await openArea(page, 'welcome');
+    const s = styleArea(page, 'welcome');
+    await s.role('image-gate-load').click();
+    await expect(s.role('image-gate')).toBeHidden();
+    await expect(s.embedImage).toBeVisible();
+    await expect(s.embedImage).toHaveAttribute('src', FOREIGN);
+    await expect(s.role('image-trusted')).toBeHidden();
+    expect(requests).toEqual([FOREIGN]);
+
+    await page.reload();
+    await expect(styleArea(page, 'welcome').role('image-gate')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(requests).toEqual([FOREIGN]);
+  });
+
+  test('„immer laden“: gilt nach Neuladen und in den anderen Bereichen, Freigabe lässt sich entfernen', async ({ page }) => {
+    await savedForeign();
+    await openArea(page, 'welcome');
+    const s = styleArea(page, 'welcome');
+    await s.role('image-gate-always').check();
+    await s.role('image-gate-load').click();
+    await expect(s.embedImage).toHaveAttribute('src', FOREIGN);
+    await expect(s.role('image-trusted-text')).toHaveText(t('greeting_style.image_trusted_text').replace('{host}', 'img.test'));
+    expect(await page.evaluate(() => localStorage.getItem('nexus.trustedImageHosts'))).toBe('["img.test"]');
+
+    await page.reload();
+    const after = styleArea(page, 'welcome');
+    await expect(after.embedImage).toHaveAttribute('src', FOREIGN);
+    await expect(after.role('image-gate')).toBeHidden();
+    await page.getByRole('tab', { name: t('boost.title') }).click();
+    await expect(styleArea(page, 'boost').embedImage).toHaveAttribute('src', FOREIGN);   // gleiche Domain, anderer Bereich
+
+    await page.getByRole('tab', { name: t('welcome.title') }).click();
+    await after.role('image-trusted-remove').click();
+    await expect(after.role('image-gate')).toBeVisible();
+    await expect(after.embedImage).toBeHidden();
+    await expect(after.role('image-gate-always')).not.toBeChecked();
+    expect(await page.evaluate(() => localStorage.getItem('nexus.trustedImageHosts'))).toBe('[]');
+  });
+
+  test('Freigabe gilt nur für genau diese Domain, bekannte Hoster laden sofort', async ({ page }) => {
+    await openArea(page, 'welcome');
+    await page.evaluate(() => localStorage.setItem('nexus.trustedImageHosts', JSON.stringify(['img.test'])));
+    for (const pattern of ['https://media.discordapp.net/**', 'https://media1.giphy.com/**']) {
+      await page.route(pattern, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+    }
+    const s = styleArea(page, 'welcome');
+    await s.image.fill('https://evil.img.test/a.gif');   // Subdomain: nicht freigegeben
+    await expect(s.role('image-gate')).toBeVisible();
+    await expect(s.role('image-gate-text')).toHaveText(t('greeting_style.image_gate_text').replace('{host}', 'evil.img.test'));
+    for (const known of ['https://media.discordapp.net/a.gif', 'https://media1.giphy.com/a.gif', GIF]) {
+      await s.image.fill(known);
+      await expect(s.role('image-gate')).toBeHidden();
+      await expect(s.embedImage).toHaveAttribute('src', known);
+    }
+    await s.image.fill('https://imgur.com.img.test/a.gif');   // sieht aus wie imgur, ist es nicht
+    await expect(s.role('image-gate')).toBeVisible();
+  });
+});
+

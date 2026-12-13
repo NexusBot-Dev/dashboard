@@ -57,6 +57,9 @@ const config = {
   i18n: {
     save: t('common.save'),
     saving: t('common.saving'),
+    imageGateText: t('greeting_style.image_gate_text'),        // {host}
+    imageGateAlways: t('greeting_style.image_gate_always'),    // {host}
+    imageTrustedText: t('greeting_style.image_trusted_text'),  // {host}
   },
 };
 
@@ -160,6 +163,21 @@ const SWITCH = 'relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded
         <div class="rounded border-l-4 bg-slate-900 p-2 hidden" data-role="preview-image-embed">
           <img alt="" class="rounded max-h-48 max-w-full" data-role="preview-plain-image" />
         </div>
+        <!-- Bild von einer unbekannten Domain: erst auf Wunsch laden (src/lib/imageHosts.ts) -->
+        <div class="rounded border border-dashed border-slate-700 p-3 text-xs text-slate-400 hidden" data-role="image-gate">
+          <p data-role="image-gate-text"></p>
+          <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" data-role="image-gate-load" class="font-medium text-primary-400 hover:underline">{t('greeting_style.image_gate_load')}</button>
+            <label class="inline-flex items-center gap-2">
+              <input type="checkbox" data-role="image-gate-always" class="rounded border-slate-600 bg-slate-900 text-primary-500 focus:ring-primary-500" />
+              <span data-role="image-gate-always-label"></span>
+            </label>
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 hidden" data-role="image-trusted">
+          <span data-role="image-trusted-text"></span>
+          <button type="button" data-role="image-trusted-remove" class="ml-1 font-medium text-primary-400 hover:underline">{t('greeting_style.image_trusted_remove')}</button>
+        </p>
       </div>
     </div>
   </div>

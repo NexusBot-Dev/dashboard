@@ -2,6 +2,7 @@
 // Jeder Bereich trägt sein eigenes data-config; Welcome, Boost und Abschied stören sich nicht.
 import type { DashboardApi } from './dashboard-api';
 import { isSwitchOn, setSwitch } from './switch';
+import { imageHost, isKnownImageHost, isUserTrustedHost, trustHost, untrustHost } from '../lib/imageHosts';
 
 type Kind = 'welcome' | 'boost' | 'goodbye';
 interface StyleValue {
@@ -21,13 +22,17 @@ interface StyleConfig {
   previewEmbedHtml: string;
   previewTextHtml: string;
   value: StyleValue;
-  i18n: { save: string; saving: string };
+  i18n: { save: string; saving: string; imageGateText: string; imageGateAlways: string; imageTrustedText: string };
 }
 
 const SWITCH_FIELDS = { welcome: ['wait_for_rules', 'mention_user'], boost: ['tier_message'], goodbye: [] } as const;
 type SwitchField = 'wait_for_rules' | 'mention_user' | 'tier_message';
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const withHost = (template: string, host: string) => template.replace('{host}', host);
+
+// Freigaben gelten für alle Bereiche der Seite (Willkommen, Boost, Abschied): die anderen neu zeichnen lassen
+const TRUST_CHANGED = 'nexus:image-trust-changed';
 
 /** Wie der Bot (systems/greeting.valid_image_url): https, Host, keine Leerzeichen */
 export function isValidImageUrl(url: string): boolean {
@@ -105,6 +110,26 @@ function setupStyle(root: HTMLElement, api: DashboardApi) {
   preview.plainText.innerHTML = config.previewTextHtml;
 
   let shownImage: string | null = null;
+  const allowedOnce = new Set<string>();   // „Vorschau laden“ ohne Haken: nur diese URL, bis zum Neuladen
+
+  // Sofort laden (bekannter Hoster, einmal freigegeben), laden mit Hinweis (Domain auf diesem Gerät freigegeben)
+  // oder gar nicht laden, bis der Admin es will — sonst sähe der fremde Server seine IP-Adresse
+  const imageMode = (url: string): 'load' | 'trusted' | 'gate' => {
+    const host = imageHost(url);
+    if (host && isKnownImageHost(host)) return 'load';
+    if (host && isUserTrustedHost(host)) return 'trusted';
+    return allowedOnce.has(url) ? 'load' : 'gate';
+  };
+  const gate = {
+    box: role('image-gate'),
+    text: role('image-gate-text'),
+    load: role<HTMLButtonElement>('image-gate-load'),
+    always: role<HTMLInputElement>('image-gate-always'),
+    alwaysLabel: role('image-gate-always-label'),
+    trusted: role('image-trusted'),
+    trustedText: role('image-trusted-text'),
+    remove: role<HTMLButtonElement>('image-trusted-remove'),
+  };
   for (const img of [preview.embedImage, preview.plainImage]) {
     img.addEventListener('error', () => { if (img.getAttribute('src')) imageBroken.classList.remove('hidden'); });
     img.addEventListener('load', () => imageBroken.classList.add('hidden'));
@@ -114,7 +139,18 @@ function setupStyle(root: HTMLElement, api: DashboardApi) {
     const value = current();
     const text = value.style === 'text';
     const color = premium && value.color ? value.color : serverColor;   // ohne Premium nimmt der Bot die Serverfarbe
-    const image = value.image_url && isValidImageUrl(value.image_url) ? value.image_url : null;
+    const candidate = value.image_url && isValidImageUrl(value.image_url) ? value.image_url : null;
+    const mode = candidate ? imageMode(candidate) : 'load';
+    const image = mode === 'gate' ? null : candidate;
+    const host = candidate ? imageHost(candidate) ?? '' : '';
+
+    const gated = candidate !== null && mode === 'gate';
+    if (gated && gate.box.classList.contains('hidden')) gate.always.checked = false;
+    gate.box.classList.toggle('hidden', !gated);
+    gate.text.textContent = withHost(config.i18n.imageGateText, host);
+    gate.alwaysLabel.textContent = withHost(config.i18n.imageGateAlways, host);
+    gate.trusted.classList.toggle('hidden', mode !== 'trusted' || candidate === null);
+    gate.trustedText.textContent = withHost(config.i18n.imageTrustedText, host);
 
     preview.mention.classList.toggle('hidden', !(kind === 'welcome' && !text && value.mention_user));
     preview.plainTitle.textContent = value.title ?? '';
@@ -149,6 +185,29 @@ function setupStyle(root: HTMLElement, api: DashboardApi) {
     saveBtn.disabled = !isDirty() || !imageOk();
     renderPreview();
   };
+
+  gate.load.addEventListener('click', () => {
+    const url = current().image_url;
+    const host = url ? imageHost(url) : null;
+    if (!url || !host) return;
+    if (gate.always.checked) {
+      trustHost(host);
+      document.dispatchEvent(new CustomEvent(TRUST_CHANGED));
+    } else {
+      allowedOnce.add(url);
+    }
+    renderPreview();
+  });
+  gate.remove.addEventListener('click', () => {
+    const url = current().image_url;
+    const host = url ? imageHost(url) : null;
+    if (!host) return;
+    untrustHost(host);
+    for (const u of [...allowedOnce]) if (imageHost(u) === host) allowedOnce.delete(u);
+    document.dispatchEvent(new CustomEvent(TRUST_CHANGED));
+    renderPreview();
+  });
+  document.addEventListener(TRUST_CHANGED, () => renderPreview());
 
   styleSelect.addEventListener('change', refresh);
   titleInput.addEventListener('input', refresh);

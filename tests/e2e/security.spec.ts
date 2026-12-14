@@ -136,7 +136,7 @@ test.describe('Cookies mit __Host-Präfix', () => {
     );
     await login(context, ownId);
     await page.goto('/server/');
-    await page.locator('form[action^="/auth/logout"]').evaluate((form: HTMLFormElement) => form.submit());
+    await page.locator('form[action="/auth/logout/"]').evaluate((form: HTMLFormElement) => form.submit());
     await page.waitForURL(`${APP_URL}/`);
 
     expect((await context.cookies()).map((c) => c.name)).not.toContain(SESSION_COOKIE);

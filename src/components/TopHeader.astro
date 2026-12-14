@@ -307,6 +307,15 @@ const LANG_LABELS: Record<Lang, { flag: string; short: string; name: string }> =
                   <span>{t('common.logout')}</span>
                 </button>
               </form>
+              <form action="/auth/logout-all/" method="POST">
+                <button
+                  type="submit"
+                  class="w-full flex items-center gap-2.5 px-4 py-2 text-red-400 hover:bg-red-950/30 transition-colors font-medium text-left"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/><path d="M10 19v-3.96 3.15"/><path d="M7 19h5"/><rect width="6" height="10" x="16" y="12" rx="2"/></svg>
+                  <span>{t('common.logout_all')}</span>
+                </button>
+              </form>
             </div>
           </div>
         </div>

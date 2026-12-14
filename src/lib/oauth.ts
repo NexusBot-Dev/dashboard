@@ -44,22 +44,22 @@ export class DiscordPausedError extends DiscordApiError {
  * Ob die Anfrage bei Discord ankam, ist offen — anders als bei DiscordPausedError, wo nichts rausging.
  */
 export class DiscordUnreachableError extends DiscordApiError {
-  constructor(cause: unknown) {
+  constructor(cause: unknown, timeoutMs = DISCORD_TIMEOUT_MS) {
     const reason = cause instanceof Error && cause.name === 'TimeoutError'
-      ? `keine Antwort nach ${DISCORD_TIMEOUT_MS / 1000} s`
+      ? `keine Antwort nach ${timeoutMs / 1000} s`
       : cause instanceof Error ? cause.message : String(cause);
     super(`Discord nicht erreichbar (${reason})`, 503);
   }
 }
 
 /** Jeder Aufruf an Discord läuft hier durch: Zeitlimit, Zähler für abgelehnte Antworten, Pause bei zu vielen */
-async function discordFetch(url: string, init: RequestInit): Promise<Response> {
+async function discordFetch(url: string, init: RequestInit, timeoutMs = DISCORD_TIMEOUT_MS): Promise<Response> {
   if (discordBudget.exhausted()) throw new DiscordPausedError();
   let res: Response;
   try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS) });
+    res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
-    throw new DiscordUnreachableError(err);
+    throw new DiscordUnreachableError(err, timeoutMs);
   }
   discordBudget.record(res);
   return res;
@@ -79,6 +79,35 @@ async function tokenRequest(body: URLSearchParams): Promise<Response> {
   });
   tokenEndpointBlock.record(res);
   return res;
+}
+
+// Widerruf beim „Überall abmelden“: eigener Endpunkt bei Discord, also eigene Drosselung
+const revokeEndpointBlock = new RetryAfterBlock();
+// Kurzes Zeitlimit: Der Nutzer wartet beim Abmelden darauf, die Sessions sind da schon gelöscht
+const REVOKE_TIMEOUT_MS = 3_000;
+
+/**
+ * Refresh-Token bei Discord widerrufen. Discord beendet damit die ganze Autorisierung des Dashboards für diesen
+ * Nutzer (alle Tokens aus diesem Grant); beim nächsten Login fragt Discord die Zustimmung neu ab.
+ */
+export async function revokeRefreshToken(refreshToken: string): Promise<void> {
+  if (revokeEndpointBlock.blocked()) throw new DiscordPausedError('Widerruf-Endpunkt von Discord gedrosselt (429), Anfrage nicht gestellt');
+  const body = new URLSearchParams({
+    client_id: CLIENT_ID,
+    client_secret: CLIENT_SECRET,
+    token: refreshToken,
+    token_type_hint: 'refresh_token',
+  });
+  const res = await discordFetch(`${DISCORD_API}/oauth2/token/revoke`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  }, REVOKE_TIMEOUT_MS);
+  revokeEndpointBlock.record(res);
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new DiscordApiError(`Fehler beim Token-Widerruf (${res.status}): ${errText}`, res.status);
+  }
 }
 
 export async function getDiscordUserGuilds(accessToken: string) {

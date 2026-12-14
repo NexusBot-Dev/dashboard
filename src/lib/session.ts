@@ -2,7 +2,7 @@ import type { AstroCookies } from 'astro';
 import { randomBytes, createHash } from 'node:crypto';
 import pool from './db';
 import { encrypt, decrypt } from './crypto';
-import { DiscordPausedError, DiscordUnreachableError, refreshAccessToken } from './oauth';
+import { DiscordPausedError, DiscordUnreachableError, refreshAccessToken, revokeRefreshToken } from './oauth';
 
 // __Host-: nur von dashboard.trynexus.de selbst setzbar (Secure, Path=/, ohne Domain) — eine andere
 // Subdomain kann uns so kein Session-Cookie unterschieben.
@@ -205,4 +205,39 @@ export async function clearSession(cookies: AstroCookies) {
   }
   cookies.delete(SESSION_COOKIE, { path: '/', secure: true });
   cookies.delete(LEGACY_SESSION_COOKIE, { path: '/' });
+}
+
+// Obergrenze für Widerrufe pro „Überall abmelden“ — jede Session hat ein eigenes Token, aber eines reicht Discord meist
+const MAX_REVOKES = 25;
+
+/**
+ * „Überall abmelden“: alle Sessions des eingeloggten Discord-Nutzers löschen (alle Geräte) und danach ihre
+ * Refresh-Tokens bei Discord widerrufen. Die Sessions sind schon weg, bevor Discord gefragt wird — antwortet
+ * Discord nicht oder lehnt ab, wird das nur protokolliert, der Nutzer ist trotzdem überall abgemeldet.
+ */
+export async function clearAllSessions(cookies: AstroCookies) {
+  const sessionId = cookies.get(SESSION_COOKIE)?.value;
+  if (!sessionId) return clearSession(cookies);
+
+  const [own] = await pool.query('SELECT discord_user_id FROM dashboard_sessions WHERE id = ?', [hashSessionId(sessionId)]);
+  const userId = (own as any[])[0]?.discord_user_id;
+  if (!userId) return clearSession(cookies);
+
+  const [rows] = await pool.query('SELECT refresh_token FROM dashboard_sessions WHERE discord_user_id = ?', [userId]);
+  await pool.query('DELETE FROM dashboard_sessions WHERE discord_user_id = ?', [userId]);
+  await clearSession(cookies);
+
+  const tokens = new Set<string>();
+  for (const row of rows as any[]) {
+    try {
+      tokens.add(decrypt(row.refresh_token));
+    } catch {
+      // nicht entschlüsselbar (z. B. alter Schlüssel): kann ohnehin nicht mehr benutzt werden
+    }
+  }
+  const results = await Promise.allSettled([...tokens].slice(0, MAX_REVOKES).map((token) => revokeRefreshToken(token)));
+  const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+  if (failed.length > 0) {
+    console.warn(`Überall abmelden: ${failed.length} von ${results.length} Token-Widerrufen fehlgeschlagen (Sessions sind gelöscht): ${failed[0].reason?.message ?? failed[0].reason}`);
+  }
 }

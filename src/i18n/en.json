@@ -1,6 +1,7 @@
 {
   "common": {
     "save": "Save",
+    "try_again": "Try again",
     "saving": "Saving...",
     "cancel": "Cancel",
     "remove": "Remove",

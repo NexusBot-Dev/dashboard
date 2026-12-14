@@ -1,6 +1,7 @@
 {
   "common": {
     "save": "Guardar",
+    "try_again": "Reintentar",
     "saving": "Guardando...",
     "cancel": "Cancelar",
     "remove": "Quitar",

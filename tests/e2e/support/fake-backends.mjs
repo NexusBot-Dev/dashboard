@@ -6,8 +6,9 @@
 //   GET  /__test/calls   -> alle seit dem letzten Reset empfangenen Bot-Aufrufe
 //   GET  <Discord>/__test/calls -> alle Aufrufe an den Fake-Discord ({ path, token }), seit dem Start
 //   Token-Tausch mit Code „throttled-code“ -> 429 mit Retry-After: 1
+//   Access- oder Refresh-Token mit UNREACHABLE_TOKEN_PREFIX -> Verbindung abgebrochen, keine Antwort
 import http from 'node:http';
-import { BOT_PORT, DISCORD_PORT, DASHBOARD_SECRET, GUILD_ID, FOREIGN_GUILD_ID, SECOND_GUILD_ID, USER_ID, REVOKED_TOKEN_PREFIX } from './env.mjs';
+import { BOT_PORT, DISCORD_PORT, DASHBOARD_SECRET, GUILD_ID, FOREIGN_GUILD_ID, SECOND_GUILD_ID, USER_ID, REVOKED_TOKEN_PREFIX, UNREACHABLE_TOKEN_PREFIX } from './env.mjs';
 import { defaultBotData } from './fixtures.mjs';
 
 let calls = [];
@@ -81,6 +82,7 @@ const discord = http.createServer(async (req, res) => {
       return send(res, 400, { error: 'invalid_grant' });
     }
     // Discord drosselt den Token-Endpunkt (pro IP): 429 mit kurzem Retry-After, damit folgende Tests nicht warten
+    if (params.get('refresh_token')?.startsWith(UNREACHABLE_TOKEN_PREFIX)) return req.socket.destroy();
     if (params.get('code') === 'throttled-code') {
       res.setHeader('Retry-After', '1');
       return send(res, 429, { message: 'You are being rate limited.', retry_after: 1, global: false });
@@ -95,6 +97,7 @@ const discord = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/api/users/@me/guilds') {
     if (token.startsWith(REVOKED_TOKEN_PREFIX)) return send(res, 401, { message: '401: Unauthorized', code: 0 });
+    if (token.startsWith(UNREACHABLE_TOKEN_PREFIX)) return req.socket.destroy();
     return send(res, 200, [
       { id: GUILD_ID, name: 'Testserver', icon: null, owner: true, permissions: OWNER_PERMS },
       { id: FOREIGN_GUILD_ID, name: 'Fremder Server', icon: null, owner: false, permissions: '0' },

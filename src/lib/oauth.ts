@@ -39,10 +39,28 @@ export class DiscordPausedError extends DiscordApiError {
   }
 }
 
+/**
+ * Discord hat gar nicht geantwortet: Zeitlimit überschritten oder Verbindung gescheitert (DNS, Abbruch, Netz).
+ * Ob die Anfrage bei Discord ankam, ist offen — anders als bei DiscordPausedError, wo nichts rausging.
+ */
+export class DiscordUnreachableError extends DiscordApiError {
+  constructor(cause: unknown) {
+    const reason = cause instanceof Error && cause.name === 'TimeoutError'
+      ? `keine Antwort nach ${DISCORD_TIMEOUT_MS / 1000} s`
+      : cause instanceof Error ? cause.message : String(cause);
+    super(`Discord nicht erreichbar (${reason})`, 503);
+  }
+}
+
 /** Jeder Aufruf an Discord läuft hier durch: Zeitlimit, Zähler für abgelehnte Antworten, Pause bei zu vielen */
 async function discordFetch(url: string, init: RequestInit): Promise<Response> {
   if (discordBudget.exhausted()) throw new DiscordPausedError();
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS) });
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS) });
+  } catch (err) {
+    throw new DiscordUnreachableError(err);
+  }
   discordBudget.record(res);
   return res;
 }
@@ -73,7 +91,12 @@ export async function getDiscordUserGuilds(accessToken: string) {
     throw new DiscordApiError('Fehler beim Abrufen der Serverliste', res.status, retryAfter);
   }
 
-  return await res.json();
+  // Das Zeitlimit gilt auch beim Lesen der Antwort: bricht es dort ab, ist das ebenfalls „nicht erreichbar“
+  try {
+    return await res.json();
+  } catch (err) {
+    throw new DiscordUnreachableError(err);
+  }
 }
 
 export const REDIRECT_URI = 'https://dashboard.trynexus.de/auth/callback';

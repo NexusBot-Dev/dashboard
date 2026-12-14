@@ -55,10 +55,45 @@ async function discordErrorResponse(
   }
   console.warn(`Discord-Serverliste nicht verfügbar (${err.status}): ${err.message}`);
   if (isApiRoute) return jsonError(503, apiErrorMessage(context.locals.t, 'discord_unavailable'));
-  return new Response(context.locals.t('api_errors.discord_unavailable'), {
+  return new Response(discordUnavailablePage(context.locals.lang, context.locals.t), {
     status: 503,
-    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '60' },
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Retry-After': '60', 'Cache-Control': 'no-store' },
   });
+}
+
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/**
+ * Seite für „Discord antwortet nicht“: eigenständig, ohne Layout — das Layout bräuchte Session und Serverliste,
+ * und genau die fehlt gerade. Nur Inline-CSS (erlaubt die CSP), kein Skript. „Erneut versuchen“ lädt dieselbe Adresse.
+ */
+function discordUnavailablePage(lang: string, t: (key: string) => string): string {
+  const message = escapeHtml(t('api_errors.discord_unavailable'));
+  return `<!doctype html>
+<html lang="${escapeHtml(lang)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nexus Dashboard</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+         box-sizing: border-box; background: #09090b; color: #f1f5f9; font-family: system-ui, sans-serif; }
+  main { max-width: 28rem; text-align: center; }
+  p { font-size: 1.125rem; line-height: 1.6; color: #cbd5e1; margin: 0 0 1.5rem; }
+  a { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.75rem; background: #1e293b; color: #fff;
+      font-weight: 600; text-decoration: none; border: 1px solid #334155; }
+  a:hover, a:focus-visible { background: #334155; }
+</style>
+</head>
+<body>
+<main>
+  <p data-discord-unavailable>${message}</p>
+  <a href="">${escapeHtml(t('common.try_again'))}</a>
+</main>
+</body>
+</html>`;
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {

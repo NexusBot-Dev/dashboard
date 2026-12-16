@@ -33,7 +33,7 @@ All settings come from environment variables. Secrets can also be read from a fi
 | `NEXUS_SESSION_ENCRYPTION_KEY` | `SESSION_ENCRYPTION_KEY_FILE` | Key for encrypting stored OAuth tokens |
 | `NEXUS_DASHBOARD_SECRET` | `DASHBOARD_SECRET_FILE` | Token for the bot's internal API |
 | `BOT_INTERNAL_URL` | – | Bot API address (default `http://nexus-bot:8080`) |
-| `OWNER_DISCORD_ID` | – | Discord user ID of the bot owner |
+| `OWNER_DISCORD_ID` | – | Discord user ID that can see owner-only (preview) modules; unset: nobody |
 | `HOST`, `PORT` | – | Address the server listens on |
 
 ## Development

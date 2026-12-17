@@ -14,7 +14,7 @@ const lang = Astro.locals.lang;
 
 async function getGuildSettings(id: string) {
   const [rows] = await pool.query(
-    `SELECT rules_channel_id, timezone FROM guild_settings WHERE guild_id = ?`,
+    `SELECT timezone FROM guild_settings WHERE guild_id = ?`,
     [id]
   );
   return (rows as any[])[0] ?? null;
@@ -30,7 +30,6 @@ let limitFree = 5;
 let limitPremium = 100;
 let premiumActive = false;
 let botOnline = true;
-let rulesChannelName: string | null = null;
 
 // Die 3 Bot-Calls sind unabhängig voneinander — parallel statt nacheinander.
 const botInfoPromise = (async () => {
@@ -57,7 +56,6 @@ if (botResult.ok) {
   guildName = botResult.info.name;
   guildIconUrl = botResult.info.icon_url;
   channels = botResult.channels;
-  rulesChannelName = channels.find((c: any) => c.id === settings.rules_channel_id)?.name ?? null;
   embeds = botResult.embedsResult.embeds;
   limitFree = botResult.embedsResult.limit_free;
   limitPremium = botResult.embedsResult.limit_premium;
@@ -107,23 +105,6 @@ const i18n = {
       <p class="text-sm text-amber-400">{t('common.bot_offline')}</p>
     </div>
   )}
-
-  <!-- Regel-Channel Info -->
-  <section class="rounded-xl glass-panel p-6 mb-6">
-    <div class="flex items-center justify-between">
-      <div>
-        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">{t('embeds.rules_channel_label')}</p>
-        {settings.rules_channel_id ? (
-          <p class="text-sm font-medium text-white">#{rulesChannelName ?? settings.rules_channel_id}</p>
-        ) : (
-          <p class="text-sm text-amber-400">{t('embeds.no_channel_set')}</p>
-        )}
-      </div>
-      <a href={`/server/${guildId}/settings/`} class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline">
-        {t('embeds.change_in_settings')}
-      </a>
-    </div>
-  </section>
 
   <!-- Gespeicherte Embeds -->
   <section class="rounded-xl glass-panel p-6">

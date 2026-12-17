@@ -13,7 +13,6 @@ const BASE = {
   timezone: 'Europe/Berlin',
   color: 62932,
   log_channel_id: CHANNELS[0].id,
-  rules_channel_id: null,
   welcome_channel_id: null,
   boost_channel_id: null,
   ticket_log_channel_id: CHANNELS[1].id,
@@ -59,8 +58,8 @@ test.describe('Anzeige', () => {
     await expect(field(page, 'locale')).toHaveValue('en');
     await expect(field(page, 'timezone')).toHaveValue('Europe/Berlin');
     await expect(field(page, 'log_channel_id')).toHaveValue(CHANNELS[0].id);
-    await expect(field(page, 'rules_channel_id')).toHaveValue('');
     await expect(field(page, 'welcome_channel_id')).toHaveValue(CHANNELS[2].id);
+    await expect(page.locator('[name="rules_channel_id"]')).toHaveCount(0);   // Regel-Channel gibt es nicht mehr
     await expect(field(page, 'ticket_log_channel_id')).toHaveValue(CHANNELS[1].id);
     await expect(page.locator('#announcements-toggle')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('section', { hasText: t('settings.nickname_label') })).toContainText('Nexus'); // Bot-Nickname
@@ -121,13 +120,13 @@ test.describe('Bearbeiten', () => {
   test('Verwerfen stellt alle Felder zurück, ohne etwas zu senden', async ({ page }) => {
     await page.goto(PAGE);
     await field(page, 'locale').selectOption('pt');
-    await field(page, 'rules_channel_id').selectOption(CHANNELS[1].id);
+    await field(page, 'welcome_channel_id').selectOption(CHANNELS[1].id);
     await page.locator('#announcements-toggle').click();
     await expect(page.locator('#announcements-toggle')).toHaveAttribute('aria-checked', 'true');
 
     await page.locator('#discard-btn').click();
     await expect(field(page, 'locale')).toHaveValue('de');
-    await expect(field(page, 'rules_channel_id')).toHaveValue('');
+    await expect(field(page, 'welcome_channel_id')).toHaveValue('');
     await expect(page.locator('#announcements-toggle')).toHaveAttribute('aria-checked', 'false');
     await expect(saveBar(page)).toBeHidden();
     expect(await botCalls('settings')).toHaveLength(0);
@@ -135,13 +134,13 @@ test.describe('Bearbeiten', () => {
 
   test('Speichern schickt nur geänderte Felder, Schalter als Boolean', async ({ page }) => {
     await page.goto(PAGE);
-    await field(page, 'rules_channel_id').selectOption(CHANNELS[1].id);
+    await field(page, 'welcome_channel_id').selectOption(CHANNELS[1].id);
     await field(page, 'log_channel_id').selectOption('');
     await page.locator('#announcements-toggle').click();
     await page.locator('#save-btn').click();
 
     expect((await waitForBotCall('settings')).fields).toEqual({
-      rules_channel_id: CHANNELS[1].id,
+      welcome_channel_id: CHANNELS[1].id,
       log_channel_id: '',
       announcements_enabled: true,
     });

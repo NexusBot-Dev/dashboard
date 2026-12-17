@@ -29,7 +29,7 @@ test.beforeEach(async () => {
 });
 
 test.afterEach(async () => {
-  await dbQuery('UPDATE guild_settings SET log_channel_id = NULL, rules_channel_id = NULL WHERE guild_id = ?', [GUILD_ID]);
+  await dbQuery('UPDATE guild_settings SET log_channel_id = NULL, welcome_channel_id = NULL WHERE guild_id = ?', [GUILD_ID]);
 });
 
 async function moderatorPage(browser: Browser): Promise<Page> {
@@ -51,17 +51,17 @@ test('versteckter Log-Channel bleibt ausgewählt, ohne Namen und ohne Auswahlmö
   await expect(option).toBeDisabled();
 
   // In den anderen Listen taucht der Kanal nicht als wählbare Option auf, und sein Name nirgends
-  await expect(page.locator(`select[name="rules_channel_id"] option[value="${SECRET.id}"]`)).toHaveAttribute('hidden', '');
-  await expect(page.locator(`select[name="rules_channel_id"] option[value="${CHANNELS[0].id}"]`)).not.toHaveAttribute('hidden', '');
+  await expect(page.locator(`select[name="welcome_channel_id"] option[value="${SECRET.id}"]`)).toHaveAttribute('hidden', '');
+  await expect(page.locator(`select[name="welcome_channel_id"] option[value="${CHANNELS[0].id}"]`)).not.toHaveAttribute('hidden', '');
   expect(await page.content()).not.toContain(SECRET.name);
 
   // Etwas anderes speichern: Der versteckte Log-Channel wird dabei nicht angefasst (sonst lehnt der Bot alles ab)
-  await page.locator('select[name="rules_channel_id"]').selectOption(CHANNELS[0].id);
+  await page.locator('select[name="welcome_channel_id"]').selectOption(CHANNELS[0].id);
   await page.locator('#save-btn').click();
   await expect.poll(async () => (await botCalls('settings')).length).toBe(1);
   const [{ body }] = await botCalls('settings');
   expect(body.acting_user_id).toBe(MODERATOR_ID);
-  expect(body.fields).toEqual({ rules_channel_id: CHANNELS[0].id });
+  expect(body.fields).toEqual({ welcome_channel_id: CHANNELS[0].id });
   await page.context().close();
 });
 

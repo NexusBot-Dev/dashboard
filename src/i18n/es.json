@@ -382,7 +382,6 @@
     "channels_note": "Los nombres de los canales no están disponibles ahora - introduce el ID del canal tal cual.",
     "channels_desc": "Elige en qué canales publica el bot los registros, los mensajes de bienvenida y otros avisos.",
     "log_channel_label": "Canal de registro",
-    "rules_channel_label": "Canal de reglas",
     "welcome_channel_label": "Canal de bienvenida",
     "boost_channel_label": "Canal de boosts",
     "ticket_log_channel_label": "Canal de registro de tickets",
@@ -727,9 +726,6 @@
   "embeds": {
     "title": "Embeds",
     "subtitle": "Crea, publica y programa mensajes embed personalizados.",
-    "rules_channel_label": "Canal de reglas (para /post_rules)",
-    "no_channel_set": "Ningún canal configurado",
-    "change_in_settings": "Cambiar en ajustes →",
     "saved_embeds_title": "Embeds guardados",
     "embeds_count": "{count} / {limit} embeds",
     "premium_hint": "para hasta {max} embeds",

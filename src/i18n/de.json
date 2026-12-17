@@ -382,7 +382,6 @@
     "channels_note": "Channel-Namen sind gerade nicht verfügbar - bitte die rohe Channel-ID eintragen.",
     "channels_desc": "Lege fest, in welche Channels der Bot Logs, Willkommensnachrichten und weitere Meldungen sendet.",
     "log_channel_label": "Log-Channel",
-    "rules_channel_label": "Regel-Channel",
     "welcome_channel_label": "Welcome-Channel",
     "boost_channel_label": "Boost-Channel",
     "ticket_log_channel_label": "Ticket-Log-Channel",
@@ -727,9 +726,6 @@
   "embeds": {
     "title": "Embeds",
     "subtitle": "Individuelle Embed-Nachrichten erstellen, posten und zeitgesteuert planen.",
-    "rules_channel_label": "Regel-Channel (für /post_rules)",
-    "no_channel_set": "Kein Channel gesetzt",
-    "change_in_settings": "In Einstellungen ändern →",
     "saved_embeds_title": "Gespeicherte Embeds",
     "embeds_count": "{count} / {limit} Embeds",
     "premium_hint": "für bis zu {max} Embeds",

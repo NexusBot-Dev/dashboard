@@ -4,7 +4,7 @@ import { CHANNELS, defaultBotData } from './support/fixtures.mjs';
 import { GUILD_ID } from './support/env.mjs';
 
 // Embeds: speichern, bearbeiten, löschen, sofort posten und (Premium) zeitgesteuert posten.
-// Regel-Channel und Zeitzone liest die Seite direkt aus der DB.
+// Die Zeitzone liest die Seite direkt aus der DB.
 
 const PAGE = guildPath('embeds/');
 const XSS = '<img src=x onerror="window.__xss=1">';
@@ -16,7 +16,7 @@ const form = (page: Page) => page.locator('#embed-form');
 const expectNoXss = async (page: Page) => expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined();
 
 async function setGuild(values: Record<string, unknown> = {}) {
-  const fields = { rules_channel_id: CHANNELS[0].id, timezone: 'Europe/Berlin', ...values };
+  const fields = { timezone: 'Europe/Berlin', ...values };
   await dbQuery(
     `UPDATE guild_settings SET ${Object.keys(fields).map((c) => `${c} = ?`).join(', ')} WHERE guild_id = ?`,
     [...Object.values(fields), GUILD_ID]
@@ -37,13 +37,12 @@ test.beforeEach(async ({ context }) => {
 });
 
 test.afterAll(async () => {
-  await setGuild({ rules_channel_id: null, timezone: 'UTC' });
+  await setGuild({ timezone: 'UTC' });
 });
 
 test.describe('Übersicht', () => {
-  test('zeigt Regel-Channel und gespeicherte Embeds', async ({ page }) => {
+  test('zeigt die gespeicherten Embeds', async ({ page }) => {
     await page.goto(PAGE);
-    await expect(page.getByText(`#${CHANNELS[0].name}`, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(t('embeds.embeds_count', { count: 2, limit: 3 }))).toBeVisible();
 
     await expect(row(page, 1)).toContainText('Regeln');
@@ -59,10 +58,11 @@ test.describe('Übersicht', () => {
     await expect(row(page, 1).locator('[data-unschedule]')).toHaveCount(0);
   });
 
-  test('ohne Regel-Channel erscheint ein Hinweis', async ({ page }) => {
-    await setGuild({ rules_channel_id: null });
+  test('keine Karte mehr zum Regel-Channel (/post_rules gibt es nicht mehr)', async ({ page }) => {
     await page.goto(PAGE);
-    await expect(page.getByText(t('embeds.no_channel_set'))).toBeVisible();
+    await expect(page.getByText(t('embeds.embeds_count', { count: 2, limit: 3 }))).toBeVisible();
+    await expect(page.getByText('/post_rules')).toHaveCount(0);
+    await expect(page.getByText('Regel-Channel')).toHaveCount(0);
   });
 
   test('ohne Bot-Daten erscheint der Offline-Hinweis und Erstellen ist gesperrt', async ({ page }) => {

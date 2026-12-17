@@ -90,6 +90,14 @@ export const defaultBotData = {
   },
   // Wie der echte Bot: Kanäle, die der eingeloggte User nicht sehen darf, kommen ohne Namen. Der Test-User (Owner)
   // sieht alles; jeder andere User (MODERATOR_ID) sieht #ticket-logs nicht.
+  // Admin-Bereich (/admin/): antwortet wie der echte Bot nur dem Owner (OWNER_DISCORD_ID in env.mjs)
+  'admin/overview': {
+    twitch: { ok: true, total: 6, total_cost: 6, max_total_cost: 10000, statuses: { enabled: 5, webhook_callback_verification_failed: 1 } },
+    kick: { ok: true, by_event: { 'livestream.status.updated': 2 }, limit_per_event: 10000 },
+    youtube: { ok: true, day: '2026-12-17', units: 7500, daily_quota: 10000, last_quota_exceeded: null },
+    bot: { guilds: 42, latency_ms: 51, streamers: { twitch: 2, kick: 2 } },
+    cached_seconds: 60,
+  },
   'guild/channels': (body) => ({
     channels: CHANNELS.map((ch) => (body.acting_user_id !== MODERATOR_ID || ch.id !== CHANNELS[1].id
       ? ch : { id: ch.id, name: HIDDEN_CHANNEL_NAME, hidden: true })),

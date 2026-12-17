@@ -1,0 +1,96 @@
+import { createHash } from 'node:crypto';
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { botCalls, browserPost, dbQuery, login, resetBot, t } from './support/helpers';
+import { APP_URL, OWNER_ID, SESSION_ENCRYPTION_KEY } from './support/env.mjs';
+
+// Admin-Bereich (/admin/, src/pages/admin/index.astro): Kontingente und Kennzahlen, nur für OWNER_DISCORD_ID.
+// Alle anderen bekommen ein 404 wie für eine Seite, die es nicht gibt — und der Bot wird gar nicht erst gefragt.
+
+const OWNER_SESSION_ID = 'e2e-owner-session';
+
+test.use({ extraHTTPHeaders: { 'Accept-Language': 'de' } });
+
+test.beforeAll(async () => {
+  process.env.NEXUS_SESSION_ENCRYPTION_KEY = SESSION_ENCRYPTION_KEY;   // crypto.ts liest den Schlüssel beim Import
+  const { encrypt } = await import('../../src/lib/crypto');
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  await dbQuery(
+    `REPLACE INTO dashboard_sessions (id, discord_user_id, username, global_name, access_token, refresh_token, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [createHash('sha256').update(OWNER_SESSION_ID).digest('hex'), OWNER_ID, 'owner', 'Owner',
+      encrypt('e2e-owner-access-token'), encrypt('e2e-owner-refresh-token'), expiresAt],
+  );
+});
+
+test.beforeEach(async () => {
+  await resetBot();
+});
+
+async function ownerPage(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ locale: 'de-DE' });
+  await login(context, OWNER_SESSION_ID);
+  return context.newPage();
+}
+
+const section = (page: Page, name: string) => page.locator(`[data-admin-section="${name}"]`);
+
+test('für alle anderen gibt es den Bereich nicht', async ({ page, context, request }) => {
+  await login(context);
+  const res = await page.goto('/admin/');
+  expect(res!.status()).toBe(404);
+  expect(await page.content()).not.toContain(t('admin.title'));
+
+  // Kein Link im Benutzermenü
+  await page.goto('/server/');
+  await page.locator('#user-menu-btn').click();
+  await expect(page.locator('#user-dropdown')).toBeVisible();
+  await expect(page.locator('#admin-link')).toHaveCount(0);
+
+  // Auch künftige API-Pfade unter /api/admin/ nicht, und ohne Login erst recht nicht
+  const api = await browserPost(page, '/api/admin/overview', {});
+  expect(api.status).toBe(404);
+  const anonymous = await request.get(`${APP_URL}/admin/`, { headers: { Cookie: '' }, maxRedirects: 0 });
+  expect(anonymous.status()).toBe(302);   // wie jede geschützte Seite: zum Login
+
+  expect(await botCalls('admin/overview')).toHaveLength(0);
+});
+
+test('der Owner sieht Kontingente und Kennzahlen', async ({ browser }) => {
+  const page = await ownerPage(browser);
+  await page.goto('/server/');
+  await page.locator('#user-menu-btn').click();
+  await page.locator('#admin-link').click();
+  await page.waitForURL('**/admin/');
+
+  await expect(page.locator('h1')).toHaveText(t('admin.title'));
+  await expect(section(page, 'twitch')).toContainText(t('admin.twitch_cost', { cost: '6', max: '10.000' }));
+  await expect(section(page, 'twitch')).toContainText('webhook_callback_verification_failed: 1');
+  await expect(section(page, 'kick')).toContainText('livestream.status.updated: 2');
+  await expect(section(page, 'youtube')).toContainText(t('admin.youtube_units', { units: '7.500', quota: '10.000' }) + ' · 75 %');
+  await expect(page.locator('[data-admin-value="guilds"]')).toHaveText('42');
+  await expect(page.locator('[data-admin-value="streamers"]')).toHaveText('twitch: 2 · kick: 2');
+  await expect(section(page, 'discord')).toContainText(t('admin.discord_invalid', { count: '0', limit: '2.500' }));
+
+  const [call] = await botCalls('admin/overview');
+  expect(call.body).toEqual({ acting_user_id: OWNER_ID });   // kein Server, nur die eigene ID
+  await page.context().close();
+});
+
+test('fällt der Bot oder eine Plattform aus, bleibt der Rest sichtbar', async ({ browser }) => {
+  const page = await ownerPage(browser);
+  await resetBot({ 'admin/overview': { data: {
+    twitch: { ok: false }, kick: { ok: true, by_event: {}, limit_per_event: 10000 },
+    youtube: { ok: true, units: 0, daily_quota: 10000, last_quota_exceeded: '2026-12-16T08:00:00+00:00' },
+    bot: { guilds: 1, latency_ms: null, streamers: {} }, cached_seconds: 60,
+  } } });
+  await page.goto('/admin/');
+  await expect(section(page, 'twitch')).toContainText(t('admin.unavailable'));
+  await expect(section(page, 'kick')).toContainText(t('admin.kick_none'));
+  await expect(section(page, 'youtube')).toContainText(t('admin.youtube_exceeded', { date: '' }).trim());
+
+  await resetBot({ 'admin/overview': { status: 500, error: 'internal_error' } });
+  await page.goto('/admin/');
+  await expect(page.locator('[data-admin-error]')).toHaveText(t('admin.bot_unavailable'));
+  await expect(section(page, 'discord')).toBeVisible();   // kommt vom Dashboard selbst
+  await page.context().close();
+});

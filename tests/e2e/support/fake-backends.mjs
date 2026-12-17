@@ -52,6 +52,7 @@ const bot = http.createServer(async (req, res) => {
   const moduleMatch = url.pathname.match(/^\/api\/dashboard\/module\/([a-z_]+)\/([a-z-]+)$/);
   if (moduleMatch) key = `${moduleMatch[1]}/${moduleMatch[2]}`;
   else if (url.pathname === '/api/dashboard/settings') key = 'settings';
+  else if (url.pathname === '/api/dashboard/admin/overview') key = 'admin/overview';
   else return send(res, 404, { ok: false, error: 'unknown_route' });
 
   calls.push({ key, body });

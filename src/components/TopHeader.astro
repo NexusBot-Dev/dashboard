@@ -22,9 +22,10 @@ interface Props {
   premiumActive?: boolean;
   premiumExpiresInDays?: number | null;
   lang?: Lang;
+  isOwner?: boolean;   // OWNER_DISCORD_ID: Link zum Admin-Bereich
 }
 
-const { guildName, guildIconUrl, guildId, switchableGuilds = [], user, premiumActive = false, premiumExpiresInDays = null, lang = Astro.locals.lang } = Astro.props;
+const { guildName, guildIconUrl, guildId, switchableGuilds = [], user, premiumActive = false, premiumExpiresInDays = null, lang = Astro.locals.lang, isOwner = false } = Astro.props;
 const t = Astro.locals.t;
 const displayName = user?.globalName || user?.username;
 const avatarLetter = displayName ? displayName.charAt(0).toUpperCase() : null;
@@ -296,6 +297,19 @@ const LANG_LABELS: Record<Lang, { flag: string; short: string; name: string }> =
                 <span>{t('common.support_server')}</span>
               </a>
             </div>
+
+            {isOwner && (
+              <div class="border-t border-slate-800 py-1">
+                <a
+                  href="/admin/"
+                  id="admin-link"
+                  class="flex items-center gap-2.5 px-4 py-2 text-slate-300 hover:bg-slate-800 hover:text-primary-400 transition-colors"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  <span>{t('common.admin')}</span>
+                </a>
+              </div>
+            )}
 
             <div class="border-t border-slate-800 pt-1">
               <form action="/auth/logout/" method="POST">

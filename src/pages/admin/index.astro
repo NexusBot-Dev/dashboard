@@ -1,0 +1,129 @@
+---
+// Admin-Bereich: Kontingente bei Twitch, Kick und YouTube und Kennzahlen des Bots. Nur Anzeige.
+// Zugriff nur für OWNER_DISCORD_ID (src/middleware.ts), der Bot prüft zusätzlich gegen OWNER_ID.
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import { fetchAdminOverview, type AdminOverview } from '../../lib/botApi';
+import { DASHBOARD_INVALID_BUDGET, discordBudget } from '../../lib/discordBudget';
+import { intlLocale } from '../../i18n';
+
+const t = Astro.locals.t;
+const lang = Astro.locals.lang;
+const session = Astro.locals.session!;   // ohne Session leitet die Middleware vorher zum Login
+
+let data: AdminOverview | null = null;
+try {
+  data = await fetchAdminOverview(session.discordUserId);
+} catch (err) {
+  console.warn('Admin-Übersicht vom Bot nicht abrufbar:', err);
+}
+
+const number = (n: number) => n.toLocaleString(intlLocale(lang));
+const percent = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.round((part / whole) * 100)) : 0);
+const barColor = (p: number) => (p >= 90 ? 'bg-red-500' : p >= 70 ? 'bg-amber-500' : 'bg-emerald-500');
+const formatDate = (iso: string) => new Date(iso).toLocaleString(intlLocale(lang));
+
+const invalid = discordBudget.count();
+const invalidPercent = percent(invalid, DASHBOARD_INVALID_BUDGET);
+
+const twitch = data?.twitch;
+const twitchPercent = twitch?.ok ? percent(twitch.total_cost ?? 0, twitch.max_total_cost ?? 0) : 0;
+const kick = data?.kick;
+const youtube = data?.youtube;
+const youtubePercent = youtube?.ok ? percent(youtube.units ?? 0, youtube.daily_quota ?? 0) : 0;
+
+const card = 'rounded-xl glass-panel p-6';
+const title = 'text-base font-bold text-white mb-3';
+const muted = 'text-xs text-slate-400';
+---
+
+<DashboardLayout title={t('admin.title')}>
+  <h1 class="text-2xl font-bold text-white mb-1">{t('admin.title')}</h1>
+  <p class="text-sm text-slate-400 mb-8">{t('admin.subtitle', { seconds: data?.cached_seconds ?? 60 })}</p>
+
+  {!data && (
+    <div class="rounded-lg border border-amber-900/50 bg-amber-950/10 px-4 py-3 mb-6" data-admin-error>
+      <p class="text-sm text-amber-400">{t('admin.bot_unavailable')}</p>
+    </div>
+  )}
+
+  <div class="grid gap-6 md:grid-cols-2">
+    <section class={card} data-admin-section="twitch">
+      <h2 class={title}>{t('admin.twitch_title')}</h2>
+      {twitch?.ok ? (
+        <>
+          <p class="text-sm text-slate-200" data-admin-value="twitch-cost">
+            {t('admin.twitch_cost', { cost: number(twitch.total_cost ?? 0), max: number(twitch.max_total_cost ?? 0) })} · {twitchPercent} %
+          </p>
+          <div class="h-2 rounded bg-slate-800 mt-2 mb-3"><div class:list={['h-2 rounded', barColor(twitchPercent)]} style={`width: ${twitchPercent}%`}></div></div>
+          <p class={muted}>{t('admin.twitch_subs', { count: number(twitch.total ?? 0) })}</p>
+          <ul class="mt-2 space-y-1 text-xs" data-admin-value="twitch-statuses">
+            {Object.entries(twitch.statuses ?? {}).map(([status, count]) => (
+              <li class:list={[status === 'enabled' ? 'text-slate-400' : 'text-amber-400']}><code>{status}</code>: {number(count)}</li>
+            ))}
+          </ul>
+        </>
+      ) : <p class={muted}>{t('admin.unavailable')}</p>}
+    </section>
+
+    <section class={card} data-admin-section="kick">
+      <h2 class={title}>{t('admin.kick_title')}</h2>
+      {kick?.ok ? (
+        <>
+          <p class={muted}>{t('admin.kick_limit', { limit: number(kick.limit_per_event ?? 0) })}</p>
+          {Object.keys(kick.by_event ?? {}).length === 0 ? <p class="text-sm text-slate-300 mt-2">{t('admin.kick_none')}</p> : (
+            <ul class="mt-2 space-y-2" data-admin-value="kick-events">
+              {Object.entries(kick.by_event ?? {}).map(([event, count]) => {
+                const p = percent(count, kick.limit_per_event ?? 0);
+                return (
+                  <li class="text-sm text-slate-200">
+                    <code class="text-xs">{event}</code>: {number(count)} · {p} %
+                    <div class="h-2 rounded bg-slate-800 mt-1"><div class:list={['h-2 rounded', barColor(p)]} style={`width: ${p}%`}></div></div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      ) : <p class={muted}>{t('admin.unavailable')}</p>}
+    </section>
+
+    <section class={card} data-admin-section="youtube">
+      <h2 class={title}>{t('admin.youtube_title')}</h2>
+      {youtube?.ok ? (
+        <>
+          <p class="text-sm text-slate-200" data-admin-value="youtube-units">
+            {t('admin.youtube_units', { units: number(youtube.units ?? 0), quota: number(youtube.daily_quota ?? 0) })} · {youtubePercent} %
+          </p>
+          <div class="h-2 rounded bg-slate-800 mt-2 mb-3"><div class:list={['h-2 rounded', barColor(youtubePercent)]} style={`width: ${youtubePercent}%`}></div></div>
+          <p class={muted}>{t('admin.youtube_note')}</p>
+          <p class:list={['text-xs mt-1', youtube.last_quota_exceeded ? 'text-amber-400' : 'text-slate-400']}>
+            {youtube.last_quota_exceeded ? t('admin.youtube_exceeded', { date: formatDate(youtube.last_quota_exceeded) }) : t('admin.youtube_never')}
+          </p>
+        </>
+      ) : <p class={muted}>{t('admin.unavailable')}</p>}
+    </section>
+
+    <section class={card} data-admin-section="bot">
+      <h2 class={title}>{t('admin.bot_title')}</h2>
+      {data ? (
+        <dl class="grid grid-cols-2 gap-y-1 text-sm">
+          <dt class="text-slate-400">{t('admin.guilds')}</dt><dd class="text-slate-200" data-admin-value="guilds">{number(data.bot.guilds)}</dd>
+          <dt class="text-slate-400">{t('admin.latency')}</dt><dd class="text-slate-200">{data.bot.latency_ms === null ? '–' : `${number(data.bot.latency_ms)} ms`}</dd>
+          <dt class="text-slate-400">{t('admin.streamers')}</dt>
+          <dd class="text-slate-200" data-admin-value="streamers">
+            {Object.entries(data.bot.streamers).map(([platform, count]) => `${platform}: ${number(count)}`).join(' · ') || '–'}
+          </dd>
+        </dl>
+      ) : <p class={muted}>{t('admin.unavailable')}</p>}
+    </section>
+
+    <section class={card} data-admin-section="discord">
+      <h2 class={title}>{t('admin.discord_title')}</h2>
+      <p class="text-sm text-slate-200" data-admin-value="discord-invalid">
+        {t('admin.discord_invalid', { count: number(invalid), limit: number(DASHBOARD_INVALID_BUDGET) })}
+      </p>
+      <div class="h-2 rounded bg-slate-800 mt-2 mb-3"><div class:list={['h-2 rounded', barColor(invalidPercent)]} style={`width: ${invalidPercent}%`}></div></div>
+      <p class={muted}>{t('admin.discord_note', { limit: number(DASHBOARD_INVALID_BUDGET) })}</p>
+    </section>
+  </div>
+</DashboardLayout>

@@ -30,7 +30,8 @@
     "no_other_servers": "No hay más servidores disponibles",
     "all_servers": "Ver todos los servidores",
     "language": "Idioma",
-    "lang_change_failed": "No se pudo cambiar el idioma. Inténtalo de nuevo."
+    "lang_change_failed": "No se pudo cambiar el idioma. Inténtalo de nuevo.",
+    "admin": "Área de administración"
   },
   "levels": {
     "title": "Sistema de niveles",
@@ -926,5 +927,30 @@
     "default_title_welcome": "👋 ¡Bienvenido!",
     "default_title_boost": "🚀 ¡Nuevo Boost del Servidor!",
     "default_title_goodbye": "👋 ¡Hasta luego!"
+  },
+  "admin": {
+    "title": "Área de administración",
+    "subtitle": "Solo visible para ti. Valores de hasta {seconds} segundos de antigüedad.",
+    "bot_unavailable": "No se puede conectar con el bot ahora mismo.",
+    "unavailable": "No disponible.",
+    "twitch_title": "Twitch (EventSub)",
+    "twitch_cost": "Coste {cost} de {max}",
+    "twitch_subs": "{count} suscripciones",
+    "twitch_status": "Estado",
+    "kick_title": "Kick (eventos)",
+    "kick_limit": "como máximo {limit} por tipo de evento",
+    "kick_none": "Sin suscripciones.",
+    "youtube_title": "YouTube (Data API)",
+    "youtube_units": "{units} de {quota} unidades hoy (hora del Pacífico)",
+    "youtube_note": "Estimado: contado por Nexus desde el último inicio del bot.",
+    "youtube_exceeded": "Cuota agotada por última vez: {date}",
+    "youtube_never": "Cuota no agotada desde el inicio.",
+    "bot_title": "Bot",
+    "guilds": "Servidores",
+    "latency": "Latencia",
+    "streamers": "Streamers seguidos",
+    "discord_title": "Discord (panel)",
+    "discord_invalid": "{count} de {limit} respuestas rechazadas en 10 minutos",
+    "discord_note": "Al llegar a {limit}, el panel pausa las peticiones a Discord para que la IP (compartida con el bot) no sea bloqueada."
   }
 }

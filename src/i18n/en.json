@@ -30,7 +30,8 @@
     "no_other_servers": "No other servers available",
     "all_servers": "View all servers",
     "language": "Language",
-    "lang_change_failed": "Could not change the language. Please try again."
+    "lang_change_failed": "Could not change the language. Please try again.",
+    "admin": "Admin area"
   },
   "levels": {
     "title": "Level System",
@@ -926,5 +927,30 @@
     "default_title_welcome": "👋 Welcome!",
     "default_title_boost": "🚀 New Server Boost!",
     "default_title_goodbye": "👋 Goodbye!"
+  },
+  "admin": {
+    "title": "Admin area",
+    "subtitle": "Only visible to you. Values up to {seconds} seconds old.",
+    "bot_unavailable": "The bot can't be reached right now.",
+    "unavailable": "Not available.",
+    "twitch_title": "Twitch (EventSub)",
+    "twitch_cost": "Cost {cost} of {max}",
+    "twitch_subs": "{count} subscriptions",
+    "twitch_status": "Status",
+    "kick_title": "Kick (events)",
+    "kick_limit": "at most {limit} per event type",
+    "kick_none": "No subscriptions.",
+    "youtube_title": "YouTube (Data API)",
+    "youtube_units": "{units} of {quota} units today (Pacific Time)",
+    "youtube_note": "Estimated: counted by Nexus itself since the bot last started.",
+    "youtube_exceeded": "Quota last exhausted: {date}",
+    "youtube_never": "Quota not exhausted since start.",
+    "bot_title": "Bot",
+    "guilds": "Servers",
+    "latency": "Latency",
+    "streamers": "Tracked streamers",
+    "discord_title": "Discord (dashboard)",
+    "discord_invalid": "{count} of {limit} rejected responses in 10 minutes",
+    "discord_note": "At {limit} the dashboard pauses requests to Discord so the IP (shared with the bot) isn't banned."
   }
 }

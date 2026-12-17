@@ -198,3 +198,25 @@ export async function callGuildAction(
   const session = Astro.locals.session;
   return callBotModuleAction(module, action, guildId, extra, session?.discordUserId, Astro.locals.lang);
 }
+
+/** Admin-Bereich (/admin/): Kontingente und Kennzahlen vom Bot. Der Bot antwortet nur für seinen Owner (OWNER_ID). */
+export async function fetchAdminOverview(actingUserId: string): Promise<AdminOverview> {
+  const res = await postToBot('/api/dashboard/admin/overview', { acting_user_id: actingUserId }, BOT_READ_TIMEOUT_MS);
+  let data: any = null;
+  try {
+    data = await res.json();
+  } catch {
+    // keine JSON-Antwort — unten als Fehler
+  }
+  if (!data?.ok) throw new BotApiError(data?.error ?? `bot_http_${res.status}`, res.status);
+  return data.data as AdminOverview;
+}
+
+export interface AdminOverview {
+  twitch: { ok: boolean; total?: number; total_cost?: number; max_total_cost?: number; statuses?: Record<string, number> };
+  kick: { ok: boolean; by_event?: Record<string, number>; limit_per_event?: number };
+  youtube: { ok: boolean; day?: string; units?: number; daily_quota?: number; last_quota_exceeded?: string | null };
+  bot: { guilds: number; latency_ms: number | null; streamers: Record<string, number> };
+  cached_seconds: number;
+}
+

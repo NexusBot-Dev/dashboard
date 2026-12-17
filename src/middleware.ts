@@ -20,6 +20,10 @@ function isPublicPath(pathname: string): boolean {
   return false;
 }
 
+function isAdminPath(pathname: string): boolean {
+  return pathname === '/admin' || pathname.startsWith('/admin/') || pathname.startsWith('/api/admin/');
+}
+
 function extractGuildId(pathname: string): string | null {
   const match = pathname.match(/^\/(?:api\/)?server\/(\d+)\//);
   return match ? match[1] : null;
@@ -137,6 +141,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   const isOwner = Boolean(OWNER_DISCORD_ID && session.discordUserId === OWNER_DISCORD_ID);
+
+  // Admin-Bereich (Kontingente, Kennzahlen): nur für OWNER_DISCORD_ID. Alle anderen bekommen ein 404 wie für eine
+  // Seite, die es nicht gibt. Der Bot prüft seinerseits noch einmal gegen OWNER_ID (dashboard/dashboard_auth.py).
+  if (isAdminPath(pathname) && !isOwner) {
+    if (isApiRoute) return jsonError(404, 'not_found');
+    return new Response('Nicht gefunden.', { status: 404 });
+  }
 
   const moduleKey = extractModuleKey(pathname);
   if (moduleKey && OWNER_ONLY_MODULE_KEYS.includes(moduleKey) && !isOwner) {

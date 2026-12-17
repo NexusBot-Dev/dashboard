@@ -30,7 +30,8 @@
     "no_other_servers": "Keine weiteren Server verfügbar",
     "all_servers": "Alle Server anzeigen",
     "language": "Sprache",
-    "lang_change_failed": "Sprache konnte nicht geändert werden. Bitte erneut versuchen."
+    "lang_change_failed": "Sprache konnte nicht geändert werden. Bitte erneut versuchen.",
+    "admin": "Admin-Bereich"
   },
   "levels": {
     "title": "Levelsystem",
@@ -926,5 +927,30 @@
     "default_title_welcome": "👋 Willkommen!",
     "default_title_boost": "🚀 Neuer Server Boost!",
     "default_title_goodbye": "👋 Auf Wiedersehen!"
+  },
+  "admin": {
+    "title": "Admin-Bereich",
+    "subtitle": "Nur für dich sichtbar. Werte bis zu {seconds} Sekunden alt.",
+    "bot_unavailable": "Der Bot ist gerade nicht erreichbar.",
+    "unavailable": "Nicht abrufbar.",
+    "twitch_title": "Twitch (EventSub)",
+    "twitch_cost": "Kosten {cost} von {max}",
+    "twitch_subs": "{count} Abos",
+    "twitch_status": "Status",
+    "kick_title": "Kick (Events)",
+    "kick_limit": "je Event-Typ höchstens {limit}",
+    "kick_none": "Keine Abos.",
+    "youtube_title": "YouTube (Data API)",
+    "youtube_units": "{units} von {quota} Einheiten heute (Pacific Time)",
+    "youtube_note": "Geschätzt: von Nexus selbst gezählt, seit dem letzten Start des Bots.",
+    "youtube_exceeded": "Zuletzt Kontingent erschöpft: {date}",
+    "youtube_never": "Seit dem Start kein erschöpftes Kontingent.",
+    "bot_title": "Bot",
+    "guilds": "Server",
+    "latency": "Latenz",
+    "streamers": "Verfolgte Streamer",
+    "discord_title": "Discord (Dashboard)",
+    "discord_invalid": "{count} von {limit} abgelehnten Antworten in 10 Minuten",
+    "discord_note": "Ab {limit} pausiert das Dashboard Anfragen an Discord, damit die IP (auch die des Bots) nicht gesperrt wird."
   }
 }

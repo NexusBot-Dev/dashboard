@@ -27,7 +27,9 @@ export const USER_ID = '500000000000000001';
 export const GUILD_ID = '100000000000000001';        // User ist Owner, Bot ist drauf
 export const FOREIGN_GUILD_ID = '100000000000000002'; // User ist Mitglied ohne Rechte
 export const SECOND_GUILD_ID = '100000000000000003';  // User ist Owner, Bot ist (noch) nicht drauf
-export const SESSION_ID = 'e2e-test-session';        // Roh-Wert des Session-Cookies
+export const SESSION_ID = 'e2e-test-session';
+// Bot-Owner (OWNER_DISCORD_ID): sieht den Admin-Bereich. Der Test-User oben ist bewusst nicht Owner.
+export const OWNER_ID = '999999999999999999';        // Roh-Wert des Session-Cookies
 // Access-Tokens mit diesem Anfang kennt Discord nicht mehr (Nexus unter „Autorisierte Apps“ entfernt): 401
 export const REVOKED_TOKEN_PREFIX = 'e2e-revoked-';
 // Access- oder Refresh-Tokens mit diesem Anfang: Discord bricht die Verbindung ab, ohne zu antworten
@@ -49,6 +51,6 @@ export function appEnv() {
     DISCORD_API_BASE: `${DISCORD_URL}/api`,
     DISCORD_CLIENT_ID: '400000000000000001',
     DISCORD_CLIENT_SECRET: 'e2e-client-secret',
-    OWNER_DISCORD_ID: '999999999999999999', // Test-User ist bewusst nicht Owner
+    OWNER_DISCORD_ID: OWNER_ID, // Test-User ist bewusst nicht Owner
   };
 }

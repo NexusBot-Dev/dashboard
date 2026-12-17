@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { botCalls, browserPost, dbQuery, login, resetBot, t } from './support/helpers';
+import { botCalls, dbQuery, login, resetBot, t } from './support/helpers';
 import { APP_URL, OWNER_ID, SESSION_ENCRYPTION_KEY } from './support/env.mjs';
 
 // Admin-Bereich (/admin/, src/pages/admin/index.astro): Kontingente und Kennzahlen, nur für OWNER_DISCORD_ID.
@@ -46,11 +46,9 @@ test('für alle anderen gibt es den Bereich nicht', async ({ page, context, requ
   await expect(page.locator('#user-dropdown')).toBeVisible();
   await expect(page.locator('#admin-link')).toHaveCount(0);
 
-  // Auch künftige API-Pfade unter /api/admin/ nicht, und ohne Login erst recht nicht
-  const api = await browserPost(page, '/api/admin/overview', {});
-  expect(api.status).toBe(404);
+  // Ohne Login wie jede geschützte Seite: zum Login (API-Pfade unter /api/admin/: Test unten)
   const anonymous = await request.get(`${APP_URL}/admin/`, { headers: { Cookie: '' }, maxRedirects: 0 });
-  expect(anonymous.status()).toBe(302);   // wie jede geschützte Seite: zum Login
+  expect(anonymous.status()).toBe(302);
 
   expect(await botCalls('admin/overview')).toHaveLength(0);
 });
@@ -115,4 +113,26 @@ test('unbekannte Namen von Twitch und Kick erscheinen so, wie sie kommen', async
   await expect(page.locator('[data-admin-value="kick-events"]')).toContainText('(chat.message.sent): 3 · < 1 %');
   await expect(section(page, 'twitch')).toContainText('· 0 %');   // wirklich nichts verbraucht: 0 %
   await page.context().close();
+});
+
+test('ohne Owner-Recht sieht /admin/ genauso aus wie eine Seite, die es nicht gibt', async ({ page, context }) => {
+  await login(context);
+  const fetchPage = (path: string) => page.evaluate(async (url) => {
+    const res = await fetch(url, { headers: { Accept: 'text/html' } });
+    return { status: res.status, type: res.headers.get('content-type'), body: await res.text() };
+  }, path);
+  const postApi = (path: string) => page.evaluate(async (url) => {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    return { status: res.status, type: res.headers.get('content-type'), body: await res.text() };
+  }, path);
+
+  await page.goto('/server/');
+  const missing = await fetchPage('/gibt-es-nicht/');
+  expect(missing.status).toBe(404);
+  for (const path of ['/admin/', '/admin/irgendwas/']) {
+    expect(await fetchPage(path), path).toEqual(missing);   // gleicher Status, gleicher Typ, gleiche Seite
+  }
+  const missingApi = await postApi('/api/gibt-es-nicht/');
+  expect(await postApi('/api/admin/overview')).toEqual(missingApi);
+  expect(await botCalls('admin/overview')).toHaveLength(0);
 });

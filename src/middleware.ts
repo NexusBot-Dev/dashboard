@@ -1,4 +1,4 @@
-import type { APIContext } from 'astro';
+import type { APIContext, MiddlewareNext } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
 import { clearSession, loadSession } from './lib/session';
 import { DiscordApiError } from './lib/oauth';
@@ -18,6 +18,12 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === '/favicon.svg' || pathname === '/robots.txt' || pathname === '/sitemap.xml') return true;
   if (pathname === '/api/set-lang' || pathname === '/api/set-lang/') return true;
   return false;
+}
+
+/** Die normale 404-Seite (src/pages/404.astro) mit Status 404 — wie Astro sie für unbekannte Adressen ausliefert */
+async function notFoundPage(next: MiddlewareNext): Promise<Response> {
+  const page = await next('/404');
+  return new Response(page.body, { status: 404, statusText: 'Not Found', headers: page.headers });
 }
 
 function isAdminPath(pathname: string): boolean {
@@ -144,15 +150,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // Admin-Bereich (Kontingente, Kennzahlen): nur für OWNER_DISCORD_ID. Alle anderen bekommen ein 404 wie für eine
   // Seite, die es nicht gibt. Der Bot prüft seinerseits noch einmal gegen OWNER_ID (dashboard/dashboard_auth.py).
+  // Dieselbe Antwort wie für eine Adresse, die es wirklich nicht gibt (src/pages/404.astro) — sonst sähe man am
+  // Unterschied, dass hier etwas ist. Auch unter /api/admin/, denn dort gibt es keine Route.
   if (isAdminPath(pathname) && !isOwner) {
-    if (isApiRoute) return jsonError(404, 'not_found');
-    return new Response('Nicht gefunden.', { status: 404 });
+    return notFoundPage(next);
   }
 
   const moduleKey = extractModuleKey(pathname);
   if (moduleKey && OWNER_ONLY_MODULE_KEYS.includes(moduleKey) && !isOwner) {
     if (isApiRoute) return jsonError(404, 'not_found');
-    return new Response('Nicht gefunden.', { status: 404 });
+    return notFoundPage(next);
   }
 
   // Jede Route mit [guildId] wird geprüft — über den Route-Parameter, nicht nur über das Pfadmuster.
@@ -163,7 +170,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (guildId !== null && guildId !== undefined) {
     if (!isValidGuildId(guildId)) {
       if (isApiRoute) return jsonError(400, apiErrorMessage(context.locals.t, 'invalid_request'));
-      return new Response('Nicht gefunden.', { status: 404 });
+      return notFoundPage(next);
     }
     let hasAccess: boolean;
     try {

@@ -951,6 +951,21 @@
     "streamers": "Tracked streamers",
     "discord_title": "Discord (dashboard)",
     "discord_invalid": "{count} of {limit} rejected responses in 10 minutes",
-    "discord_note": "At {limit} the dashboard pauses requests to Discord so the IP (shared with the bot) isn't banned."
+    "discord_note": "At {limit} the dashboard pauses requests to Discord so the IP (shared with the bot) isn't banned.",
+    "back": "Back to server selection",
+    "twitch_statuses": {
+      "enabled": "active",
+      "webhook_callback_verification_pending": "waiting for webhook check",
+      "webhook_callback_verification_failed": "webhook check failed",
+      "notification_failures_exceeded": "too many failed deliveries",
+      "authorization_revoked": "authorization revoked",
+      "user_removed": "account deleted",
+      "version_removed": "version discontinued",
+      "moderator_removed": "moderator removed"
+    },
+    "kick_events": {
+      "livestream_status_updated": "Live status",
+      "livestream_metadata_updated": "Title & category"
+    }
   }
 }

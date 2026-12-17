@@ -64,12 +64,19 @@ test('der Owner sieht Kontingente und Kennzahlen', async ({ browser }) => {
 
   await expect(page.locator('h1')).toHaveText(t('admin.title'));
   await expect(section(page, 'twitch')).toContainText(t('admin.twitch_cost', { cost: '6', max: '10.000' }));
-  await expect(section(page, 'twitch')).toContainText('webhook_callback_verification_failed: 1');
-  await expect(section(page, 'kick')).toContainText('livestream.status.updated: 2');
+  // Lesbare Namen, der technische Name dahinter; kleiner Verbrauch als „< 1 %“ statt „0 %“
+  await expect(section(page, 'twitch')).toContainText(`${t('admin.twitch_statuses.webhook_callback_verification_failed')} (webhook_callback_verification_failed): 1`);
+  await expect(section(page, 'twitch')).toContainText(`${t('admin.twitch_statuses.enabled')} (enabled): 5`);
+  await expect(section(page, 'twitch')).toContainText('· < 1 %');
+  await expect(section(page, 'kick')).toContainText(`${t('admin.kick_events.livestream_status_updated')} (livestream.status.updated): 2 · < 1 %`);
   await expect(section(page, 'youtube')).toContainText(t('admin.youtube_units', { units: '7.500', quota: '10.000' }) + ' · 75 %');
   await expect(page.locator('[data-admin-value="guilds"]')).toHaveText('42');
   await expect(page.locator('[data-admin-value="streamers"]')).toHaveText('twitch: 2 · kick: 2');
   await expect(section(page, 'discord')).toContainText(t('admin.discord_invalid', { count: '0', limit: '2.500' }));
+
+  // Zurück in die Serververwaltung, ohne die Adresse von Hand zu ändern
+  await page.locator('#admin-back').click();
+  await page.waitForURL('**/server/');
 
   const [call] = await botCalls('admin/overview');
   expect(call.body).toEqual({ acting_user_id: OWNER_ID });   // kein Server, nur die eigene ID
@@ -92,5 +99,20 @@ test('fällt der Bot oder eine Plattform aus, bleibt der Rest sichtbar', async (
   await page.goto('/admin/');
   await expect(page.locator('[data-admin-error]')).toHaveText(t('admin.bot_unavailable'));
   await expect(section(page, 'discord')).toBeVisible();   // kommt vom Dashboard selbst
+  await page.context().close();
+});
+
+test('unbekannte Namen von Twitch und Kick erscheinen so, wie sie kommen', async ({ browser }) => {
+  const page = await ownerPage(browser);
+  await resetBot({ 'admin/overview': { data: {
+    twitch: { ok: true, total: 1, total_cost: 0, max_total_cost: 10000, statuses: { brand_new_status: 1 } },
+    kick: { ok: true, by_event: { 'chat.message.sent': 3 }, limit_per_event: 10000 },
+    youtube: { ok: true, units: 0, daily_quota: 10000, last_quota_exceeded: null },
+    bot: { guilds: 1, latency_ms: 10, streamers: {} }, cached_seconds: 60,
+  } } });
+  await page.goto('/admin/');
+  await expect(page.locator('[data-admin-value="twitch-statuses"]')).toHaveText('(brand_new_status): 1');
+  await expect(page.locator('[data-admin-value="kick-events"]')).toContainText('(chat.message.sent): 3 · < 1 %');
+  await expect(section(page, 'twitch')).toContainText('· 0 %');   // wirklich nichts verbraucht: 0 %
   await page.context().close();
 });

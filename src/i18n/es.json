@@ -951,6 +951,21 @@
     "streamers": "Streamers seguidos",
     "discord_title": "Discord (panel)",
     "discord_invalid": "{count} de {limit} respuestas rechazadas en 10 minutos",
-    "discord_note": "Al llegar a {limit}, el panel pausa las peticiones a Discord para que la IP (compartida con el bot) no sea bloqueada."
+    "discord_note": "Al llegar a {limit}, el panel pausa las peticiones a Discord para que la IP (compartida con el bot) no sea bloqueada.",
+    "back": "Volver a la selección de servidor",
+    "twitch_statuses": {
+      "enabled": "activa",
+      "webhook_callback_verification_pending": "esperando la verificación del webhook",
+      "webhook_callback_verification_failed": "verificación del webhook fallida",
+      "notification_failures_exceeded": "demasiadas entregas fallidas",
+      "authorization_revoked": "autorización revocada",
+      "user_removed": "cuenta eliminada",
+      "version_removed": "versión retirada",
+      "moderator_removed": "moderador eliminado"
+    },
+    "kick_events": {
+      "livestream_status_updated": "Estado en directo",
+      "livestream_metadata_updated": "Título y categoría"
+    }
   }
 }

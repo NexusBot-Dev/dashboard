@@ -76,7 +76,6 @@ const activeModules = MODULE_KEYS.filter(isEnabled).length;
 const guildName: string = overview?.name ?? `Server ${guildId}`;
 const guildIconUrl: string | null = overview?.icon_url ?? null;
 const online: boolean = overview?.online ?? false;
-const hierarchyOk: boolean = overview?.hierarchy_ok ?? true;
 const uptimeSince: Date | null = overview?.uptime_since ? new Date(overview.uptime_since) : null;
 const stats = overview?.stats ?? null;
 const recentTickets: any[] = overview?.recent_tickets ?? [];
@@ -144,20 +143,6 @@ const statusVariant: Record<string, 'success' | 'warning'> = { open: 'success', 
 ---
 
 <DashboardLayout title={t('nav.overview')} guildName={guildName} guildIconUrl={guildIconUrl ?? undefined} premiumActive={premiumActive} guildId={guildId}>
-  {!hierarchyOk && (
-    <div class="rounded-xl border border-amber-900/50 bg-amber-950/10 p-4 mb-8 flex items-start gap-3">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-400 flex-shrink-0 mt-0.5">
-        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-        <line x1="12" y1="9" x2="12" y2="13"></line>
-        <line x1="12" y1="17" x2="12.01" y2="17"></line>
-      </svg>
-      <div>
-        <p class="text-sm font-semibold text-amber-300">{t('overview.hierarchy_warning_title')}</p>
-        <p class="text-sm text-amber-400 mt-0.5">{t('overview.hierarchy_warning_desc')}</p>
-      </div>
-    </div>
-  )}
-
   {!settings.setup_complete && (
     <div class="rounded-xl border border-primary-900/50 bg-primary-950/10 p-4 mb-8">
       <p class="text-sm font-semibold text-primary-300">{t('overview.setup_incomplete_title')}</p>

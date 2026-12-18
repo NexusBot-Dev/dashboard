@@ -768,8 +768,6 @@
     "enable_now": "Turn on now"
   },
   "overview": {
-    "hierarchy_warning_title": "Nexus isn't high enough in the role order",
-    "hierarchy_warning_desc": "Some features (e.g. role assignment) may fail because of this. Move the Nexus role further up in Server Settings → Roles.",
     "setup_incomplete_title": "Setup not yet complete",
     "setup_incomplete_prefix": "Run",
     "setup_incomplete_suffix": "in your server to configure all base settings.",

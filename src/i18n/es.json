@@ -768,8 +768,6 @@
     "enable_now": "Activar ahora"
   },
   "overview": {
-    "hierarchy_warning_title": "Nexus no está lo bastante arriba en el orden de roles",
-    "hierarchy_warning_desc": "Algunas funciones (p. ej. la asignación de roles) podrían fallar por ello. Sube el rol de Nexus en Ajustes del servidor → Roles.",
     "setup_incomplete_title": "La configuración aún no está completa",
     "setup_incomplete_prefix": "Ejecuta",
     "setup_incomplete_suffix": "en tu servidor para configurar todos los ajustes básicos.",

@@ -768,8 +768,6 @@
     "enable_now": "Jetzt einschalten"
   },
   "overview": {
-    "hierarchy_warning_title": "Nexus steht nicht hoch genug in der Rollen-Reihenfolge",
-    "hierarchy_warning_desc": "Manche Funktionen (z.B. Rollenvergabe) könnten dadurch fehlschlagen. Verschiebe die Nexus-Rolle in Server-Einstellungen → Rollen weiter nach oben.",
     "setup_incomplete_title": "Setup noch nicht abgeschlossen",
     "setup_incomplete_prefix": "Führe",
     "setup_incomplete_suffix": "in deinem Server aus, um alle Grundeinstellungen zu konfigurieren.",

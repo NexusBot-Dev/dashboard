@@ -768,8 +768,6 @@
     "enable_now": "Ativar agora"
   },
   "overview": {
-    "hierarchy_warning_title": "O Nexus não está alto o suficiente na ordem dos cargos",
-    "hierarchy_warning_desc": "Algumas funções (ex.: atribuição de cargos) podem falhar por causa disso. Mova o cargo do Nexus para cima em Configurações do servidor → Cargos.",
     "setup_incomplete_title": "A configuração ainda não foi concluída",
     "setup_incomplete_prefix": "Execute",
     "setup_incomplete_suffix": "no seu servidor para configurar todas as configurações básicas.",

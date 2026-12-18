@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login, resetBot, waitForBotCall, botCalls, collectDialogs, guildPath, t } from './support/helpers';
+import { defaultBotData } from './support/fixtures.mjs';
 
 // Glocke im Header (src/components/TopHeader.astro, Bot: dashboard/health.py): Hinweise „Gelesen“ ausblenden.
 // Ausgeblendete zählen nicht mehr, stehen eingeklappt unter „Ausgeblendet (n)“ und lassen sich zurückholen.
@@ -10,9 +11,9 @@ const KEY_ERROR = 'b'.repeat(32);
 const KEY_INFO = 'c'.repeat(32);
 
 const issue = (key: string, severity: string, text: string, dismissed = false) => ({ key, section: 'perms', severity, text, dismissed });
-const WARN = issue(KEY_WARN, 'warn', 'Fehlende Rechte: `Attach Files`');
+const WARN = issue(KEY_WARN, 'warn', 'Für AutoMod fehlt mir: `Server verwalten`');
 const ERROR = issue(KEY_ERROR, 'error', 'Log-Channel: Kanal existiert nicht mehr', true);
-const INFO = issue(KEY_INFO, 'info', 'Rollen mit Mod-Rechten stehen über Nexus: @Admin');
+const INFO = { ...issue(KEY_INFO, 'info', 'Diese Rollen stehen über Nexus: @VIP. Ihre Mitglieder kann Nexus nicht moderieren und die Rollen nicht vergeben.'), section: 'hierarchy' };
 const health = (...issues: unknown[]) => ({ data: { issues } });
 
 const bell = (page: Page) => page.locator('#notifications-btn');
@@ -31,7 +32,7 @@ test('Zähler ohne Ausgeblendete und ohne Info; Ausgeblendetes eingeklappt unten
 
   await expect(badge(page)).toHaveText('1');   // nur die Warnung: Fehler ist ausgeblendet, Info zählt nie
   await bell(page).click();
-  await expect(row(page, KEY_WARN)).toContainText('Fehlende Rechte');
+  await expect(row(page, KEY_WARN)).toContainText('Für AutoMod fehlt mir');
   await expect(row(page, KEY_WARN).getByRole('button')).toHaveText(t('notifications.dismiss'));
   await expect(row(page, KEY_WARN).getByRole('button')).toHaveAttribute('title', t('notifications.dismiss_title'));
   await expect(row(page, KEY_INFO).getByRole('button')).toHaveText(t('notifications.dismiss'));
@@ -115,4 +116,18 @@ test('Hinweistext bleibt Text (kein HTML)', async ({ page }) => {
   await bell(page).click();
   await expect(row(page, KEY_WARN)).toContainText('<img src=x');
   expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined();
+});
+
+test('Rollen über Nexus: nur als Hinweis in der Glocke, kein Banner mehr auf der Übersicht', async ({ page }) => {
+  // Auch ein Bot, der noch das alte hierarchy_ok mitschickt, bringt den Banner nicht zurück
+  await resetBot({
+    'guild/overview': { data: { ...defaultBotData['guild/info'], hierarchy_ok: false } },
+    'guild/health-issues': health(INFO),
+  });
+  await page.goto(PAGE);
+  await expect(page.getByText('Rollen-Reihenfolge')).toHaveCount(0);
+  await expect(page.locator('main .border-amber-900\\/50')).toHaveCount(0);
+  await expect(badge(page)).toBeHidden();   // Info zählt nicht
+  await bell(page).click();
+  await expect(row(page, KEY_INFO)).toContainText('Diese Rollen stehen über Nexus');
 });

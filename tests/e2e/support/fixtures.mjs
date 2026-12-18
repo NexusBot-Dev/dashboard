@@ -85,7 +85,7 @@ export const SHIELD_WHITELIST = {
 export const defaultBotData = {
   'guild/info': {
     name: 'Testserver', icon_url: null, member_count: 42, bot_nickname: 'Nexus',
-    online: true, hierarchy_ok: true, boost_tier: 1, boost_count: 3,
+    online: true, boost_tier: 1, boost_count: 3,
     uptime_since: '2026-01-01T00:00:00+00:00',
   },
   // Wie der echte Bot: Kanäle, die der eingeloggte User nicht sehen darf, kommen ohne Namen. Der Test-User (Owner)

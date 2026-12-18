@@ -1,19 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login, browserPost, resetBot, waitForBotCall, botCalls, collectDialogs, guildPath, t, dbQuery } from './support/helpers';
-import { FOREIGN_GUILD_ID, GUILD_ID } from './support/env.mjs';
+import { FOREIGN_GUILD_ID, GUILD_ID, TEST_GUILD_MODULES } from './support/env.mjs';
 
 // Module werden auf ihrer eigenen Seite ein- und ausgeschaltet (src/components/ModuleToggle.astro).
 // Der Stand kommt direkt aus guild_settings.modules; gespeichert wird sofort über den Bot (modules/toggle).
 
-// Entspricht dem DB-Standardwert der Spalte modules
-const DEFAULT_MODULES = {
-  moderation: true, levels: false, welcome: false, auto_roles: false, reaction_roles: false, boosts: false,
-  embeds: false, automod: false, stream_alerts: true, tickets: true,
-};
-
-async function setModules(values: Partial<typeof DEFAULT_MODULES> = {}) {
+// Ausgangsstand des Testservers (tests/e2e/global-setup.ts)
+async function setModules(values: Partial<typeof TEST_GUILD_MODULES> = {}) {
   await dbQuery('UPDATE guild_settings SET modules = ? WHERE guild_id = ?', [
-    JSON.stringify({ ...DEFAULT_MODULES, ...values }), GUILD_ID,
+    JSON.stringify({ ...TEST_GUILD_MODULES, ...values }), GUILD_ID,
   ]);
 }
 
@@ -119,6 +114,16 @@ test.describe('Übersicht', () => {
     await expect(status('auto_roles')).toHaveAttribute('data-enabled', 'false');
     await expect(status('auto_roles')).toContainText(t('auto_roles.title'));
     await expect(status('reaction_roles')).toHaveAttribute('href', `/server/${GUILD_ID}/reaction-roles/`);
+  });
+
+  test('fehlt ein Modul in der DB, gilt es als aus (wie im Bot: anfangs ist nur Moderation aktiv)', async ({ page }) => {
+    await dbQuery('UPDATE guild_settings SET modules = ? WHERE guild_id = ?', [JSON.stringify({ moderation: true }), GUILD_ID]);
+    await page.goto(guildPath(''));
+    for (const key of ['stream_alerts', 'tickets', 'levels', 'welcome']) {
+      await expect(page.locator(`[data-module-status="${key}"]`)).toHaveAttribute('data-enabled', 'false');
+    }
+    await page.goto(guildPath('tickets/'));
+    await expect(moduleSwitch(page, 'tickets')).toHaveAttribute('aria-checked', 'false');
   });
 });
 

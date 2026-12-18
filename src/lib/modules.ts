@@ -3,7 +3,7 @@ import pool from './db';
 // Standardwerte wie im Bot (database/db_settings.py, DEFAULT_MODULES) — gelten, wenn ein Modul in der DB fehlt
 export const MODULE_DEFAULTS: Record<string, boolean> = {
   moderation: true, levels: false, welcome: false, auto_roles: false, reaction_roles: false, boosts: false,
-  embeds: false, automod: false, stream_alerts: true, tickets: true,
+  embeds: false, automod: false, stream_alerts: false, tickets: false,
 };
 
 /** Module, die man ein- und ausschalten kann (Moderation, Embeds, Giveaways sind immer aktiv) */

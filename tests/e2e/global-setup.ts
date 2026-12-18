@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import mysql from 'mysql2/promise';
-import { DB, GUILD_ID, FOREIGN_GUILD_ID, USER_ID, SESSION_ID, SESSION_ENCRYPTION_KEY } from './support/env.mjs';
+import { DB, GUILD_ID, FOREIGN_GUILD_ID, USER_ID, SESSION_ID, SESSION_ENCRYPTION_KEY, TEST_GUILD_MODULES } from './support/env.mjs';
 
 // Legt die Test-Datenbank frisch an: Schema, beide Testserver und eine gültige Login-Session.
 export default async function globalSetup() {
@@ -14,7 +14,9 @@ export default async function globalSetup() {
   try {
     await conn.query(fs.readFileSync(path.join(import.meta.dirname, 'support/schema.sql'), 'utf-8'));
 
-    await conn.query('INSERT INTO guild_settings (guild_id, setup_complete) VALUES (?, 1), (?, 1)', [GUILD_ID, FOREIGN_GUILD_ID]);
+    const modules = JSON.stringify(TEST_GUILD_MODULES);
+    await conn.query('INSERT INTO guild_settings (guild_id, setup_complete, modules) VALUES (?, 1, ?), (?, 1, ?)',
+      [GUILD_ID, modules, FOREIGN_GUILD_ID, modules]);
 
     // Gleiche Ableitung wie src/lib/session.ts: in der DB steht nur der SHA-256-Hash der Session-ID
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // > 1 Tag → kein Token-Refresh

@@ -13,7 +13,7 @@ CREATE TABLE `guild_settings` (
   `welcome_channel_id` bigint(20) DEFAULT NULL,
   `goodbye_enabled` tinyint(1) NOT NULL DEFAULT 0,
   `goodbye_channel_id` bigint(20) DEFAULT NULL,
-  `modules` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '{"moderation": true, "levels": false, "welcome": false, "reaction_roles": false, "boosts": false, "embeds": false, "automod": false, "stream_alerts": true, "tickets": true}' CHECK (json_valid(`modules`)),
+  `modules` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '{"moderation": true, "levels": false, "welcome": false, "auto_roles": false, "reaction_roles": false, "boosts": false, "embeds": false, "automod": false, "stream_alerts": false, "tickets": false}' CHECK (json_valid(`modules`)),
   `setup_complete` tinyint(1) NOT NULL DEFAULT 0,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `color` int(11) DEFAULT 62932,

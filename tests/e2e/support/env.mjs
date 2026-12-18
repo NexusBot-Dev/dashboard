@@ -54,3 +54,10 @@ export function appEnv() {
     OWNER_DISCORD_ID: OWNER_ID, // Test-User ist bewusst nicht Owner
   };
 }
+
+// Module der beiden Testserver: eingerichtete Server, auf denen Stream-Alerts und Tickets laufen (wie bei Servern,
+// die Nexus vor der Umstellung der Standardwerte hatten). Neue Server starten mit allem aus (src/lib/modules.ts).
+export const TEST_GUILD_MODULES = {
+  moderation: true, levels: false, welcome: false, auto_roles: false, reaction_roles: false, boosts: false,
+  embeds: false, automod: false, stream_alerts: true, tickets: true,
+};

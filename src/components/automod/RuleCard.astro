@@ -20,9 +20,13 @@ interface Props {
   roles: { id: string; name: string }[];
   channels: GuildChannel[];
   botOnline: boolean;
+  // Namensfilter auf einem Server ohne Community: Discord legt ihn nicht an. Ausschalten geht noch.
+  needsCommunity?: boolean;
 }
 
-const { kind, title, description, rule, enabled, v2, foreignName, limits, texts, roles, channels, botOnline } = Astro.props;
+const { kind, title, description, rule, enabled, v2, foreignName, limits, texts, roles, channels, botOnline, needsCommunity: community = false } = Astro.props;
+// Fremde Regel auf dem Platz: Dort steht der Hinweis zum Übernehmen, kein Schalter
+const needsCommunity = community && !foreignName;
 const t = Astro.locals.t;
 const panelId = `rule-panel-${kind}`;
 const summary = v2 && rule ? ruleSummary(kind, rule, texts) : '';
@@ -41,7 +45,8 @@ const roleOptions = rule ? [...roles, ...rule.exempt_role_ids.filter((id) => !ro
 const channelOptions = rule ? [...channels, ...rule.exempt_channel_ids.filter((id) => !channels.some((c) => c.id === id)).map((id) => ({ id, name: id }))] : channels;
 ---
 
-<section class="rounded-xl glass-panel p-6" data-rule-card={kind} data-has-rule={rule ? 'true' : 'false'} data-rule={rule ? JSON.stringify(rule) : ''}>
+<section class="rounded-xl glass-panel p-6" data-rule-card={kind} data-has-rule={rule ? 'true' : 'false'} data-rule={rule ? JSON.stringify(rule) : ''}
+  data-needs-community={needsCommunity ? 'true' : undefined}>
   <div class="flex items-start justify-between gap-4">
     <div class="min-w-0">
       <h2 class="text-base font-bold text-white mb-1">{title}</h2>
@@ -54,15 +59,16 @@ const channelOptions = rule ? [...channels, ...rule.exempt_channel_ids.filter((i
         {t('automod.adopt_btn')}
       </button>
     ) : (
-      <Switch checked={enabled} data-automod-toggle={kind} disabled={!botOnline} />
+      <Switch checked={enabled} data-automod-toggle={kind} disabled={!botOnline || (needsCommunity && !enabled)} />
     )}
   </div>
 
   {foreignName && <p class="mt-3 text-xs text-amber-400" data-rule-foreign>{t('automod.foreign_taken', { name: foreignName })}</p>}
+  {needsCommunity && <p class:list={['mt-3 text-xs text-amber-400', { hidden: enabled }]} data-rule-community>{t('automod.names_needs_community')}</p>}
 
   <slot />
 
-  {v2 && !rule && !foreignName && <p class="mt-3 text-xs text-slate-400" data-rule-setup-hint>{t('automod.setup_hint')}</p>}
+  {v2 && !rule && !foreignName && !needsCommunity && <p class="mt-3 text-xs text-slate-400" data-rule-setup-hint>{t('automod.setup_hint')}</p>}
 
   {v2 && rule && (
     <>

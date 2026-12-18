@@ -216,6 +216,54 @@ test.describe('Inhalte', () => {
   });
 });
 
+test.describe('Namensfilter nur auf Community-Servern', () => {
+  const NAMES_ON = { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0, keywords: ['admin'] };
+
+  test('kein Community-Server: Schalter gesperrt, Hinweis statt „zum Einrichten einschalten“', async ({ page }) => {
+    await resetBot(withV2({}, { foreign_rules: {}, community: false }));
+    await page.goto(PAGE);
+    const names = card(page, 'names');
+    await expect(names.locator('[data-automod-toggle]')).toBeDisabled();
+    await expect(names.locator('[data-rule-community]')).toHaveText(t('automod.names_needs_community'));
+    await expect(names.locator('[data-rule-setup-hint]')).toHaveCount(0);
+    await expect(card(page, 'presets').locator('[data-automod-toggle]')).toBeEnabled();   // andere Regeln wie gewohnt
+
+    // Community-Server und älterer Bot (liefert community nicht): wie bisher
+    for (const extra of [{ community: true }, {}]) {
+      await resetBot(withV2({}, { foreign_rules: {}, ...extra }));
+      await page.reload();
+      await expect(names.locator('[data-automod-toggle]')).toBeEnabled();
+      await expect(names.locator('[data-rule-community]')).toHaveCount(0);
+      await expect(names.locator('[data-rule-setup-hint]')).toHaveText(t('automod.setup_hint'));
+    }
+  });
+
+  test('laufende Regel lässt sich ausschalten, danach gesperrt', async ({ page }) => {
+    await resetBot({
+      ...withV2({ names: NAMES_ON }, { foreign_rules: {}, community: false }),
+      'automod/toggle-rule': { data: { rule_key: 'names', enabled: false } },
+    });
+    await page.goto(PAGE);
+    const names = card(page, 'names');
+    const toggle = names.locator('[data-automod-toggle]');
+    await expect(toggle).toBeEnabled();
+    await expect(names.locator('[data-rule-community]')).toBeHidden();
+
+    await toggle.click();
+    expect(payload(await waitForBotCall('automod/toggle-rule'))).toEqual({ rule_key: 'names' });
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(toggle).toBeDisabled();
+    await expect(names.locator('[data-rule-community]')).toBeVisible();
+  });
+
+  test('fremde Regel auf dem Platz: nur der Hinweis zum Übernehmen', async ({ page }) => {
+    await resetBot(withV2({}, { community: false }));
+    await page.goto(PAGE);
+    await expect(card(page, 'names').locator('[data-rule-foreign]')).toBeVisible();
+    await expect(card(page, 'names').locator('[data-rule-community]')).toHaveCount(0);
+  });
+});
+
 test.describe('Fremde Regel übernehmen', () => {
   test('belegt: Hinweis und Knopf statt Schalter; Rückfrage, dann übernommen', async ({ page }) => {
     await page.goto(PAGE);

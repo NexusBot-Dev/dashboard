@@ -53,7 +53,11 @@ function setupSwitches(root: HTMLElement, api: DashboardApi, canDisable?: boolea
       } catch (err) {
         alert(errorMessage(err));
       } finally {
-        btn.disabled = false;
+        // Namensfilter ohne Community-Server: ausschalten geht, wieder einschalten lehnt Discord ab
+        const card = btn.closest<HTMLElement>('[data-rule-card]');
+        const locked = card?.dataset.needsCommunity === 'true' && !isSwitchOn(btn);
+        btn.disabled = locked;
+        card?.querySelector('[data-rule-community]')?.classList.toggle('hidden', !locked);
       }
     });
   });

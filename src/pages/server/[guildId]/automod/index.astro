@@ -40,6 +40,8 @@ let status: {
   v2?: boolean;
   rules?: Partial<Record<RuleKind, RuleData | null>>;
   foreign_rules?: Partial<Record<RuleKind, string>>;
+  // Namensfilter gibt es nur auf Community-Servern (ältere Bot-Versionen liefern es nicht → nicht einschränken)
+  community?: boolean;
   rule_limits?: RuleLimits;
   // Eskalation (null: Testphase; ältere Bot-Versionen liefern es nicht)
   escalation?: EscalationData | null;
@@ -186,6 +188,7 @@ const pageConfig = { guildId, i18n, v2, ruleTexts, shieldCanDisable: status?.shi
           kind={kind} title={ruleTitle(kind)} description={ruleDescription(kind)} rule={ruleOf(kind)}
           enabled={(v2 ? ruleOf(kind)?.enabled : legacyEnabled[kind]) ?? false} v2={v2}
           foreignName={v2 && !ruleOf(kind) ? status.foreign_rules?.[kind] : undefined}
+          needsCommunity={v2 && kind === 'names' && status.community === false}
           limits={ruleLimits} texts={ruleTexts} roles={roles} channels={channels} botOnline={botOnline}
         >
           {kind === 'keywords' && (

@@ -610,6 +610,7 @@
     "allow_list_hint": "The rule never blocks these words. At most {max}.",
     "names_words_label": "Forbidden words in names (one per line)",
     "names_hint": "Members with such a name can't write, react or join voice until they change it. Use * at the start or end to match part of a name.",
+    "names_needs_community": "Discord only offers the name filter on Community servers. Enable Community in the server settings, then you can turn it on here.",
     "block_invites_label": "Block invites to other servers",
     "allow_support_label": "Allow the Nexus support server",
     "allow_support_hint": "So members can point to the support server with questions about Nexus.",

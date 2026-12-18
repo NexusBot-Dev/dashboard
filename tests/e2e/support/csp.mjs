@@ -21,10 +21,17 @@ export async function applyProductionCsp(context) {
     // Abmelden) beantwortet das Dashboard mit einer Weiterleitung, da gibt es keine Seite, für die die CSP gälte.
     const request = route.request();
     if (request.resourceType() !== 'document' || request.method() !== 'GET') return route.fallback();
-    const response = await route.fetch({ maxRedirects: 0 });
-    await route.fulfill({
-      response,
-      headers: { ...response.headers(), 'content-security-policy': CONTENT_SECURITY_POLICY },
-    });
+    try {
+      const response = await route.fetch({ maxRedirects: 0 });
+      await route.fulfill({
+        response,
+        headers: { ...response.headers(), 'content-security-policy': CONTENT_SECURITY_POLICY },
+      });
+    } catch (error) {
+      // Test schon vorbei, während die Seite noch lädt (z. B. lädt sie nach dem Löschen neu und der Test prüft nur
+      // die Aufrufe an den Bot): Die Seite sieht niemand mehr an. Jeder andere Fehler bleibt ein Fehler.
+      if (String(error?.message).includes('Test ended')) return;
+      throw error;
+    }
   });
 }

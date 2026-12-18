@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login, resetBot, waitForBotCall, botCalls, collectDialogs, guildPath, t, dbQuery } from './support/helpers';
-import { CHANNELS, defaultBotData } from './support/fixtures.mjs';
+import { CHANNELS, ROLES, defaultBotData } from './support/fixtures.mjs';
 import { GUILD_ID } from './support/env.mjs';
 
 // Embeds: speichern, bearbeiten, löschen, sofort posten und (Premium) zeitgesteuert posten.
@@ -47,7 +47,8 @@ test.describe('Übersicht', () => {
 
     await expect(row(page, 1)).toContainText('Regeln');
     await expect(row(page, 1)).toContainText(`#${CHANNELS[0].name}`);
-    await expect(row(page, 1)).toContainText('**Sei nett** zu {user}'); // Liste zeigt den Rohtext
+    await expect(row(page, 1)).toContainText('Sei nett zu {user}'); // kurze Vorschau ohne Markdown-Zeichen
+    await expect(row(page, 1)).not.toContainText('**');
     await expect(row(page, 2)).toContainText(`#${CHANNELS[1].name}`);
   });
 
@@ -70,6 +71,168 @@ test.describe('Übersicht', () => {
     await page.goto(PAGE);
     await expect(page.getByText(t('common.bot_offline'))).toBeVisible();
     await expect(page.locator('#add-embed-btn')).toBeDisabled();
+  });
+});
+
+// ─── Vorschau in der Liste: Emojis als Bild, Erwähnungen mit Namen, ohne Markdown ──────────────────────────
+
+const EMOJI = '<:nexus_rules:155892015176273529>';
+const UNKNOWN_ROLE = '999999999999999999';
+const RICH = {
+  id: 5, name: 'Server Rules', title: `${EMOJI} Server Rules & Guidelines`, channel_id: CHANNELS[0].id, scheduled_at: null,
+  description: `### Regeln\n**Sei nett** zu <@&${ROLES[0].id}> in <#${CHANNELS[1].id}>, sagt <@123456789012345678>.\n`
+    + `- Mehr im [Wiki](https://trynexus.de/wiki) · <@&${UNKNOWN_ROLE}> · <#200000000000000999>`,
+};
+const withEmbeds = (...embeds: object[]) => ({ 'embeds/list': { data: { ...list, embeds } } });
+const description = (page: Page, id: number) => row(page, id).locator('[data-field="description"]');
+const title = (page: Page, id: number) => row(page, id).locator('[data-field="title"]');
+const RICH_PREVIEW = `Regeln Sei nett zu @${ROLES[0].name} in #${CHANNELS[1].name}, sagt @${t('embeds.mention_user')}. `
+  + `• Mehr im Wiki · @${t('embeds.mention_unknown_role')} · #${t('embeds.mention_unknown_channel')}`;
+
+test.describe('Vorschau in der Liste', () => {
+  test('Emojis als Bild, Rollen und Channels mit Namen, Markdown und Links ohne Zeichen', async ({ page }) => {
+    await resetBot(withEmbeds(RICH));
+    await page.goto(PAGE);
+    await expect(title(page, 5)).toHaveText('Server Rules & Guidelines');
+    await expect(title(page, 5).locator('img')).toHaveAttribute('alt', ':nexus_rules:');
+    await expect(description(page, 5)).toHaveText(RICH_PREVIEW);
+  });
+
+  // Rollen und Channels hält das Dashboard 30 s zwischengespeichert (src/lib/botApi.ts) — die Tests nutzen
+  // deshalb die Standard-Rollen; HTML im Namen prüft der Channel aus den Fixtures (CHANNELS[2])
+  test('Namen mit HTML bleiben Text', async ({ page }) => {
+    await resetBot(withEmbeds({ ...RICH, description: `<#${CHANNELS[2].id}> ${XSS}` }));
+    await page.goto(PAGE);
+    await expect(description(page, 5)).toHaveText(`#${CHANNELS[2].name} ${XSS}`);
+    await expect(description(page, 5).locator('img')).toHaveCount(0);
+    await row(page, 5).locator('[data-edit-embed]').click();
+    await expect(page.locator('#embed-preview .mention')).toHaveText(`#${CHANNELS[2].name}`);
+    await expect(page.locator('#embed-preview img')).toHaveCount(0);
+    await expectNoXss(page);
+  });
+
+  test('Formatierung nur paarweise: „__“ mitten im Wort und Emoji-Namen bleiben', async ({ page }) => {
+    await resetBot(withEmbeds({ ...RICH, title: '<:a__b:155892015176273529> __init__ **fett', description: 'snake_case __a__ ~~weg~~ ||Spoiler||' }));
+    await page.goto(PAGE);
+    await expect(title(page, 5)).toHaveText('init **fett');
+    await expect(title(page, 5).locator('img')).toHaveAttribute('alt', ':a__b:');
+    await expect(description(page, 5)).toHaveText('snake_case a weg Spoiler');
+  });
+
+  test('nach dem Bearbeiten sieht die Zeile aus wie nach dem Neuladen', async ({ page }) => {
+    await page.goto(PAGE);
+    await row(page, 1).locator('[data-edit-embed]').click();
+    await fillForm(page, { title: RICH.title, description: RICH.description });
+    await page.locator('#confirm-embed-btn').click();
+    await waitForBotCall('embeds/edit');
+    await expect(title(page, 1)).toHaveText('Server Rules & Guidelines');
+    await expect(title(page, 1).locator('img')).toHaveAttribute('alt', ':nexus_rules:');
+    await expect(description(page, 1)).toHaveText(RICH_PREVIEW);
+    // Text und Emojis jedes Felds, wie sie zu sehen sind
+    const shown = () => row(page, 1).locator('[data-field]').evaluateAll((els) => els.map((el) => [
+      el.textContent, ...Array.from(el.querySelectorAll('img'), (img) => `${img.alt} ${img.getAttribute('src')} ${img.className}`),
+    ]));
+    const edited = await shown();
+
+    await resetBot(withEmbeds({ ...list.embeds[0], title: RICH.title, description: RICH.description }));
+    await page.reload();
+    expect(await shown()).toEqual(edited);
+  });
+
+  test('Vorschau im Formular zeigt Rollen und Channels mit Namen, Formatierung bleibt', async ({ page }) => {
+    await page.goto(PAGE);
+    await page.locator('#add-embed-btn').click();
+    await fillForm(page, { description: `**fett** <@&${ROLES[0].id}> <#${CHANNELS[0].id}> <@&${UNKNOWN_ROLE}> <@123456789012345678>` });
+    const preview = page.locator('#embed-preview');
+    await expect(preview.locator('strong')).toHaveText('fett');
+    await expect(preview.locator('.mention')).toHaveText([
+      `@${ROLES[0].name}`, `#${CHANNELS[0].name}`, `@${t('embeds.mention_unknown_role')}`, `@${t('embeds.mention_user')}`,
+    ]);
+    await expect(preview).not.toContainText('<@');
+  });
+});
+
+// ─── Suche: wie bei Bans und Timeouts, die Liste scrollt in sich ────────────────────────────────────────
+
+test.describe('Suche', () => {
+  const visibleRows = (page: Page) => page.locator('[data-embed-row]:visible');
+  const search = (page: Page) => page.locator('#embeds-search');
+
+  test('filtert nach Name, Titel, Text (mit Namen statt IDs) und Channel', async ({ page }) => {
+    await resetBot(withEmbeds(...list.embeds, RICH));
+    await page.goto(PAGE);
+    await expect(visibleRows(page)).toHaveCount(3);
+    for (const [query, ids] of [
+      ['EVENT', [2]],                               // Name, ohne Groß/Klein
+      ['guidelines', [5]],                          // Titel
+      ['freitag', [2]],                             // Text
+      [`@${ROLES[0].name}`, [5]],                   // Rolle mit Namen
+      [`#${CHANNELS[0].name}`, [1, 5]],             // Channel der Zeile
+    ] as const) {
+      await search(page).fill(query);
+      await expect(visibleRows(page)).toHaveCount(ids.length);
+      for (const id of ids) await expect(row(page, id)).toBeVisible();
+    }
+    await search(page).fill(ROLES[0].id);            // IDs stehen nicht mehr im Text
+    await expect(visibleRows(page)).toHaveCount(0);
+    await expect(page.getByText(t('embeds.no_search_results'))).toBeVisible();
+    await search(page).fill('');
+    await expect(visibleRows(page)).toHaveCount(3);
+    await expect(page.getByText(t('embeds.no_search_results'))).toBeHidden();
+  });
+
+  test('neue und bearbeitete Embeds gehorchen der Suche', async ({ page }) => {
+    await page.goto(PAGE);
+    await search(page).fill('regeln');
+    await expect(visibleRows(page)).toHaveCount(1);
+
+    await page.locator('#add-embed-btn').click();
+    await fillForm(page, { name: 'Neu', channel: CHANNELS[0].id, description: 'Text' });
+    await page.locator('#confirm-embed-btn').click();
+    await waitForBotCall('embeds/add');
+    await expect(row(page, 9)).toBeHidden();         // passt nicht zur Suche
+    await expect(visibleRows(page)).toHaveCount(1);
+
+    await row(page, 1).locator('[data-edit-embed]').click();
+    await fillForm(page, { title: 'Ankündigung', description: 'Neu' });
+    await page.locator('#confirm-embed-btn').click();
+    await waitForBotCall('embeds/edit');
+    await expect(row(page, 1)).toBeVisible();        // der Name „Regeln“ passt weiter
+
+    await search(page).fill('ankündigung');
+    await expect(visibleRows(page)).toHaveCount(1);
+    await search(page).fill('neu');
+    await expect(visibleRows(page)).toHaveCount(2);
+
+    // Passt erst nach dem Bearbeiten zur Suche: taucht sofort auf
+    await search(page).fill('');
+    await row(page, 1).locator('[data-edit-embed]').click();
+    await search(page).fill('samstag');
+    await expect(visibleRows(page)).toHaveCount(0);
+    await fillForm(page, { description: 'Treffen am Samstag' });
+    await page.locator('#confirm-embed-btn').click();
+    await expect.poll(async () => (await botCalls('embeds/edit')).length).toBe(2);
+    await expect(row(page, 1)).toBeVisible();
+    await expect(page.getByText(t('embeds.no_search_results'))).toBeHidden();
+  });
+
+  test('ohne Embeds kein „nichts gefunden“, nur der Leer-Hinweis', async ({ page }) => {
+    await resetBot(withEmbeds());
+    await page.goto(PAGE);
+    await search(page).fill('x');
+    await expect(page.getByText(t('embeds.no_embeds'))).toBeVisible();
+    await expect(page.getByText(t('embeds.no_search_results'))).toBeHidden();
+  });
+
+  test('viele Embeds: die Liste scrollt in sich, die Seite bleibt kurz', async ({ page }) => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...list.embeds[0], id: 100 + i, name: `Embed ${i}` }));
+    await resetBot({ 'embeds/list': { data: { ...list, embeds: many, premium_active: true } } });
+    await page.goto(PAGE);
+    const box = await page.locator('#embeds-list').boundingBox();
+    expect(box!.height).toBeLessThanOrEqual(560);
+    await expect(page.locator('#embeds-list')).toHaveClass(/scroll-fade/);
+    await search(page).fill('Embed 29');
+    await expect(visibleRows(page)).toHaveCount(1);
   });
 });
 

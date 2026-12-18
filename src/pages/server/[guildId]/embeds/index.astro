@@ -7,6 +7,7 @@ import pool from '../../../../lib/db';
 import { callGuildAction } from '../../../../lib/botApi';
 import { intlLocale } from '../../../../i18n';
 import type { GuildChannel } from '../../../../lib/channels';
+import type { MentionLabels, MentionNames } from '../../../../lib/mentions';
 
 const { guildId } = Astro.params;
 const t = Astro.locals.t;
@@ -25,21 +26,24 @@ const settingsPromise = getGuildSettings(guildId!);
 let guildName = `Server ${guildId}`;
 let guildIconUrl: string | null = null;
 let channels: GuildChannel[] = [];
+let roles: { id: string; name: string }[] = [];
 let embeds: { id: number; name: string; title: string; description: string; channel_id: string | null; scheduled_at: string | null }[] = [];
 let limitFree = 5;
 let limitPremium = 100;
 let premiumActive = false;
 let botOnline = true;
 
-// Die 3 Bot-Calls sind unabhängig voneinander — parallel statt nacheinander.
+// Die Bot-Calls sind unabhängig voneinander — parallel statt nacheinander.
+// Rollen nur für die Namen in den Vorschauen: ohne sie geht die Seite trotzdem (dann „@unbekannte Rolle“)
 const botInfoPromise = (async () => {
   try {
-    const [info, channelsResult, embedsResult] = await Promise.all([
+    const [info, channelsResult, embedsResult, rolesResult] = await Promise.all([
       callGuildAction(Astro, 'guild', 'info', guildId!),
       callGuildAction(Astro, 'guild', 'channels', guildId!),
       callGuildAction(Astro, 'embeds', 'list', guildId!),
+      callGuildAction(Astro, 'guild', 'roles', guildId!).catch(() => ({ roles: [] })),
     ]);
-    return { ok: true as const, info, channels: channelsResult.channels, embedsResult };
+    return { ok: true as const, info, channels: channelsResult.channels, embedsResult, roles: rolesResult.roles };
   } catch {
     return { ok: false as const };
   }
@@ -56,6 +60,7 @@ if (botResult.ok) {
   guildName = botResult.info.name;
   guildIconUrl = botResult.info.icon_url;
   channels = botResult.channels;
+  roles = botResult.roles ?? [];
   embeds = botResult.embedsResult.embeds;
   limitFree = botResult.embedsResult.limit_free;
   limitPremium = botResult.embedsResult.limit_premium;
@@ -65,6 +70,17 @@ if (botResult.ok) {
 }
 
 const limit = premiumActive ? limitPremium : limitFree;
+
+// Erwähnungen in den Vorschauen mit Namen statt IDs (Liste und Formular)
+const mentionNames: MentionNames = {
+  roles: Object.fromEntries(roles.map((r) => [r.id, r.name])),
+  channels: Object.fromEntries(channels.map((c) => [c.id, c.name])),
+};
+const mentionLabels: MentionLabels = {
+  user: t('embeds.mention_user'),
+  unknownRole: t('embeds.mention_unknown_role'),
+  unknownChannel: t('embeds.mention_unknown_channel'),
+};
 
 function formatScheduled(iso: string) {
   const d = new Date(iso);
@@ -121,7 +137,22 @@ const i18n = {
       )}
     </p>
 
-    <div id="embeds-list" class="space-y-3" data-config={JSON.stringify({ guildId, i18n, limit })}>
+    <!-- Suche wie bei Bans und Timeouts: filtert die Liste, die Liste scrollt in sich -->
+    <div class:list={['relative mb-4', { hidden: !botOnline }]}>
+      <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd"></path>
+      </svg>
+      <input
+        type="text"
+        id="embeds-search"
+        placeholder={t('embeds.search_placeholder')}
+        aria-label={t('embeds.search_placeholder')}
+        autocomplete="off"
+        class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+      />
+    </div>
+
+    <div id="embeds-list" class="space-y-3 max-h-[560px] overflow-y-auto pr-1" data-config={JSON.stringify({ guildId, i18n, limit, mentions: { names: mentionNames, labels: mentionLabels } })}>
       {embeds.map((e) => {
         const channelName = channels.find((c) => c.id === e.channel_id)?.name;
         return (
@@ -130,6 +161,8 @@ const i18n = {
             channelLabel={channelName ? `#${channelName}` : t('embeds.no_channel_inline')}
             scheduledLabel={e.scheduled_at ? t('embeds.scheduled_for', { date: formatScheduled(e.scheduled_at) }) : null}
             premiumActive={premiumActive}
+            names={mentionNames}
+            labels={mentionLabels}
           />
         );
       })}
@@ -138,6 +171,7 @@ const i18n = {
 
     <!-- Immer im Markup, damit das Skript den Hinweis nach dem Löschen des letzten Embeds wieder zeigen kann -->
     <p id="embeds-empty" class:list={['text-sm text-slate-400 py-4', embeds.length > 0 && 'hidden']}>{t('embeds.no_embeds')}</p>
+    <p id="embeds-no-results" class="text-sm text-slate-400 py-4 hidden">{t('embeds.no_search_results')}</p>
 
     <!-- Add/Edit-Form -->
     <div id="embed-form" class="hidden mt-4 pt-4 border-t border-slate-800">

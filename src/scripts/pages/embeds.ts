@@ -2,12 +2,16 @@
 // Gebündeltes Modul: läuft einmal pro Seitenladen; bei Navigation über den ClientRouter
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { renderDiscordMarkdown } from '../../lib/discordMarkdown';
+import type { EmojiPart } from '../../lib/emoji';
+import { previewParts, previewText, type MentionLabels, type MentionNames } from '../../lib/mentions';
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
+import { setupScrollFade } from '../scroll-fade';
 
 interface EmbedsConfig {
   guildId: string;
   limit: number;
+  mentions: { names: MentionNames; labels: MentionLabels };
   i18n: ApiMessages & {
     countTemplate: string; // enthält "{count}" und "{limit}"
     embedFormAddTitle: string;
@@ -29,8 +33,22 @@ const errorMessage = (err: unknown) => (err instanceof Error ? err.message : Str
 /** Textfelder einer Zeile (Markup aus src/components/EmbedRow.astro) */
 const field = (row: HTMLElement, name: string) => row.querySelector<HTMLElement>(`[data-field="${name}"]`)!;
 
+/** Vorschau-Teile wie src/components/EmojiText.astro: Text als Textknoten, Emojis als Bild — kein innerHTML */
+function renderParts(el: HTMLElement, parts: (string | EmojiPart)[]) {
+  el.replaceChildren(...parts.map((part) => {
+    if (typeof part === 'string') return document.createTextNode(part);
+    const img = document.createElement('img');
+    img.src = part.url;
+    img.alt = img.title = `:${part.name}:`;
+    img.className = 'emoji-inline';
+    img.loading = 'lazy';
+    return img;
+  }));
+}
+
 function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig) {
   const { i18n, limit } = config;
+  const { names, labels } = config.mentions;
   const addBtn = byId<HTMLButtonElement>('add-embed-btn')!;
   const form = byId('embed-form')!;
   const formTitle = byId('embed-form-title')!;
@@ -44,6 +62,24 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
   const rowTemplate = byId<HTMLTemplateElement>('embed-row-template')!;
   const countEl = byId('embeds-count')!;
   const emptyEl = byId('embeds-empty')!;
+  const searchInput = byId<HTMLInputElement>('embeds-search')!;
+  const noResultsEl = byId('embeds-no-results')!;
+
+  // Suche wie bei Bans und Timeouts: nicht passende Zeilen ausblenden. Auch nach Erstellen, Bearbeiten und Löschen,
+  // damit eine neue Zeile, die nicht zur Suche passt, nicht dazwischen steht
+  function applySearch() {
+    const query = searchInput.value.trim().toLowerCase();
+    const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-embed-row]'));
+    let visible = 0;
+    rows.forEach((row) => {
+      const match = row.dataset.searchValue!.includes(query);
+      row.classList.toggle('hidden', !match);
+      if (match) visible++;
+    });
+    noResultsEl.classList.toggle('hidden', rows.length === 0 || visible > 0);
+  }
+  searchInput.addEventListener('input', applySearch);
+  setupScrollFade(list);
 
   // Nach Erstellen/Löschen: Limit-Sperre, Zähler und Leer-Hinweis nachziehen
   function refreshState() {
@@ -51,6 +87,7 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
     addBtn.disabled = count >= limit;
     countEl.textContent = i18n.countTemplate.replace('{count}', String(count)).replace('{limit}', String(limit));
     emptyEl.classList.toggle('hidden', count > 0);
+    applySearch();
   }
 
   let editingId: string | null = null;
@@ -58,7 +95,7 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
   function updatePreview() {
     const val = descInput.value.trim();
     // Ohne Platzhalter-Ersetzung: der Bot postet Embeds wörtlich ({user} bleibt {user})
-    previewEl.innerHTML = val ? renderDiscordMarkdown(val) : '—';
+    previewEl.innerHTML = val ? renderDiscordMarkdown(val, config.mentions) : '—';
   }
   descInput.addEventListener('input', updatePreview);
 
@@ -80,15 +117,18 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
     editingId = null;
   }
 
-  /** Schreibt die Werte in eine Zeile — alles per textContent, damit nichts davon Markup wird */
+  /** Schreibt die Werte in eine Zeile — wie src/components/EmbedRow.astro, ohne dass etwas davon Markup wird */
   function fillRow(row: HTMLElement, values: { name: string; title: string; description: string; channelId: string; channelName: string }) {
+    const channelLabel = values.channelId ? `#${values.channelName}` : i18n.noChannelInline;
     row.dataset.title = values.title;
     row.dataset.description = values.description;
     row.dataset.channelId = values.channelId;
+    row.dataset.searchValue = [values.name, previewText(values.title, names, labels), previewText(values.description, names, labels),
+      channelLabel].join(' ').toLowerCase();
     field(row, 'name').textContent = values.name;
-    field(row, 'title').textContent = values.title;
-    field(row, 'description').textContent = values.description;
-    field(row, 'channel').textContent = values.channelId ? `#${values.channelName}` : i18n.noChannelInline;
+    renderParts(field(row, 'title'), previewParts(values.title, names, labels));
+    renderParts(field(row, 'description'), previewParts(values.description, names, labels));
+    field(row, 'channel').textContent = channelLabel;
   }
 
   addBtn.addEventListener('click', () => openForm());
@@ -112,6 +152,7 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
         const result = await api.callModuleAction<{ posts_failed?: number }>('embeds', 'edit', { embed_id: editingId, title, description, channel_id: channelId });
         const row = list.querySelector<HTMLElement>(`[data-embed-row="${CSS.escape(editingId)}"]`);
         if (row) fillRow(row, { name, title, description, channelId, channelName });
+        applySearch();
         // Gespeichert ist es — aber bereits gepostete Nachrichten zeigen in Discord sonst still den alten Stand
         if (result?.posts_failed) {
           alert(result.posts_failed === 1

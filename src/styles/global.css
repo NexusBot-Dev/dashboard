@@ -144,6 +144,14 @@ textarea::-webkit-resizer {
   vertical-align: -0.3em;
 }
 
+/* Erwähnungen (@Rolle, #channel) in Vorschauen, wie Discord sie hervorhebt */
+.mention {
+  border-radius: 3px;
+  padding: 0 2px;
+  background: rgb(88 101 242 / 0.3);
+  color: #c9cdfb;
+}
+
 /* Emoji-Auswahl: breit genug für alle 10 Kategorie-Tabs (Server-Emojis + 9 Standard) */
 emoji-picker.nexus-emoji-picker {
   width: min(24.5rem, calc(100vw - 16px));

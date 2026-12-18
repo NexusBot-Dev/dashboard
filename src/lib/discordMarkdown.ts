@@ -1,6 +1,11 @@
 import { escapedCustomEmojisToHtml } from './emoji';
+import { ESCAPED_MENTION, mentionLabel, type MentionLabels, type MentionNames } from './mentions';
 
-export function renderDiscordMarkdown(text: string): string {
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** mentions: Erwähnungen (<@&id>, <#id>, <@id>) mit Namen zeigen statt als Code */
+export function renderDiscordMarkdown(text: string, mentions?: { names: MentionNames; labels: MentionLabels }): string {
   let out = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   // Codeblöcke zuerst herauslösen, damit ihr Inhalt nicht weiter formatiert wird
@@ -16,6 +21,15 @@ export function renderDiscordMarkdown(text: string): string {
     emojis.push(code);
     return `%%EM${emojis.length - 1}%%`;
   });
+
+  // Erwähnungen ebenso: Rollennamen dürfen „__“ oder „*“ enthalten
+  const mentionHtml: string[] = [];
+  if (mentions) {
+    out = out.replace(ESCAPED_MENTION, (_code, kind, id) => {
+      mentionHtml.push(`<span class="mention">${escapeHtml(mentionLabel(kind, id, mentions.names, mentions.labels))}</span>`);
+      return `%%MN${mentionHtml.length - 1}%%`;
+    });
+  }
 
   out = out.replace(/`([^`\n]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-700 text-xs">$1</code>');
 
@@ -50,6 +64,7 @@ export function renderDiscordMarkdown(text: string): string {
   );
 
   out = out.replace(/%%EM(\d+)%%/g, (_m, i) => escapedCustomEmojisToHtml(emojis[Number(i)]));
+  out = out.replace(/%%MN(\d+)%%/g, (_m, i) => mentionHtml[Number(i)]);
 
   return out.replace(/\n/g, '<br>');
 }

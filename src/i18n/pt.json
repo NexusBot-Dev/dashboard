@@ -770,7 +770,7 @@
   "overview": {
     "setup_incomplete_title": "A configuração ainda não foi concluída",
     "setup_incomplete_prefix": "Execute",
-    "setup_incomplete_suffix": "no seu servidor para configurar todas as configurações básicas.",
+    "setup_incomplete_suffix": "no seu servidor ou ative seus módulos diretamente aqui no dashboard.",
     "bot_online": "Bot online",
     "bot_offline_status": "Bot offline",
     "locale_timezone_line": "Idioma: {locale} · Fuso horário: {tz}",

@@ -143,8 +143,9 @@ const statusVariant: Record<string, 'success' | 'warning'> = { open: 'success', 
 ---
 
 <DashboardLayout title={t('nav.overview')} guildName={guildName} guildIconUrl={guildIconUrl ?? undefined} premiumActive={premiumActive} guildId={guildId}>
+  <!-- Verschwindet nach /setup oder sobald jemand hier Module oder Einstellungen speichert (setup_complete setzt der Bot) -->
   {!settings.setup_complete && (
-    <div class="rounded-xl border border-primary-900/50 bg-primary-950/10 p-4 mb-8">
+    <div data-setup-banner class="rounded-xl border border-primary-900/50 bg-primary-950/10 p-4 mb-8">
       <p class="text-sm font-semibold text-primary-300">{t('overview.setup_incomplete_title')}</p>
       <p class="text-sm text-primary-400 mt-0.5">{t('overview.setup_incomplete_prefix')} <code>/setup</code> {t('overview.setup_incomplete_suffix')}</p>
     </div>

@@ -9,7 +9,7 @@ export const GREETING_STYLE = {
 // Zweiter Dashboard-User mit eigener Session (channel-visibility.spec.ts)
 export const MODERATOR_ID = '500000000000000002';
 // Platzhalter des Bots (translations/de.py: dash_hidden_channel)
-export const HIDDEN_CHANNEL_NAME = '(versteckter Kanal)';
+export const HIDDEN_CHANNEL_NAME = '(versteckter Channel)';
 
 export const CHANNELS = [
   { id: '200000000000000001', name: 'support' },

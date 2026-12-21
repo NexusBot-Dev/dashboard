@@ -1,5 +1,5 @@
 Contact: mailto:info@trynexus.de
-Expires: 2027-12-31T23:59:59.000Z
+Expires: 2027-12-01T00:00:00.000Z
 Preferred-Languages: de, en
-Canonical: https://trynexus.de/.well-known/security.txt
-Policy: https://trynexus.de/de/privacy/
+Canonical: https://dashboard.trynexus.de/.well-known/security.txt
+Policy: https://github.com/NexusBot-Dev/dashboard/blob/main/SECURITY.md

@@ -1,6 +1,7 @@
 // Gemeinsame Browser-Helfer für die Dashboard-Seiten.
 // Wird von den Seiten-Skripten importiert (normale <script>-Tags, von Astro gebündelt) —
 // ersetzt die Kopien von postJson/callModuleAction in den einzelnen Seiten.
+import { openErrors } from './toast';
 
 /** Fehlertexte, die jede Seite aus ihren Übersetzungen mitgibt */
 export interface ApiMessages {
@@ -10,6 +11,7 @@ export interface ApiMessages {
 }
 
 async function postJson<T>(url: string, body: unknown, messages: ApiMessages): Promise<T> {
+  const oldErrors = openErrors();
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -28,6 +30,7 @@ async function postJson<T>(url: string, body: unknown, messages: ApiMessages): P
         : messages.errorServerTemplate.replace('{status}', String(res.status))
     );
   }
+  oldErrors.forEach((el) => el.remove());   // diese Aktion hat geklappt
   return data.data as T;
 }
 

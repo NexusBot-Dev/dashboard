@@ -1,7 +1,7 @@
 // Kopfleiste (src/components/TopHeader.astro): Benutzermenü, Sprache, Serverwechsel, Benachrichtigungen.
 // Als eigene Datei gebündelt, damit die Content-Security-Policy ohne 'unsafe-inline' auskommt
 // (nginx, siehe tests/e2e/support/csp.mjs).
-import { toastError } from './toast';
+import { openErrors, toastError } from './toast';
 
 interface Menu {
   btn: HTMLElement;
@@ -227,6 +227,7 @@ function setupNotifications(
 
   async function changeIssue(action: IssueAction, key: string, button: HTMLButtonElement) {
     button.disabled = true;
+    const oldErrors = openErrors();
     try {
       const res = await fetch(`/api/server/${guildId}/module/guild/${action}/`, {
         method: 'POST',
@@ -235,6 +236,7 @@ function setupNotifications(
       });
       const data: IssuesResponse = await res.json();
       if (!res.ok || !data.ok) throw new Error(`${action} failed`);
+      oldErrors.forEach((el) => el.remove());
       const issues = data.data?.issues || [];
       remember(issues);
       render(issues);

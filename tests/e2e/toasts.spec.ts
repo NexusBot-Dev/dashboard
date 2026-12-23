@@ -134,6 +134,96 @@ test('Neuladen abgebrochen (andere Änderungen offen): die Meldung kommt trotzde
   await expect(page.locator('#closure-select')).toHaveValue('48');
 });
 
+/** Kategorie speichern: danach lädt die Seite neu. delay: So lange braucht der Server für die neue Seite. */
+async function saveCategory(page: Page, delay = 0) {
+  await page.click('#add-category-btn');
+  await page.fill('#category-name-input', 'Neu');
+  if (delay) {
+    await page.route('**/tickets/', async (route) => {
+      if (route.request().resourceType() === 'document') await new Promise((done) => setTimeout(done, delay));
+      await route.fallback();
+    });
+  }
+  await page.click('#confirm-category-btn');
+}
+
+test('langsames Neuladen: Meldung hier und auch auf der neuen Seite', async ({ page }) => {
+  await page.goto(guildPath('tickets/#categories'));
+  await page.evaluate(() => { (window as any).__oldPage = true; });
+  const loaded = page.waitForEvent('load');
+  await saveCategory(page, 2500);
+  await loaded;
+  expect(await page.evaluate(() => (window as any).__oldPage)).toBeUndefined();
+  await expect(toast(page, 'saved')).toBeVisible();
+  await page.unroute('**/tickets/');
+  await page.reload();
+  await page.waitForTimeout(300);
+  // nur einmal — sofort zählen: „Gespeichert“ verschwindet nach 3 Sekunden von selbst
+  expect(await page.locator('#toasts [data-toast]').count()).toBe(0);
+});
+
+test('Neuladen abgebrochen: die Meldung kommt nicht auf der nächsten Seite noch einmal', async ({ page }) => {
+  let answer = false;
+  page.on('dialog', (dialog) => (answer ? dialog.accept() : dialog.dismiss()).catch(() => {}));
+  await page.goto(guildPath('tickets/#settings'));
+  await page.selectOption('#closure-select', '48');
+  await page.locator('#tab-categories').click();
+  await saveCategory(page);
+  await expect(toast(page, 'saved')).toBeVisible();
+  answer = true;
+  await page.locator('#sidebar a[href$="/levels/"]').click();
+  await expect(page.locator('#xp-min-input')).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(await page.locator('#toasts [data-toast]').count()).toBe(0);
+});
+
+test('eine geglückte Aktion räumt alte Fehler weg, auch ohne eigene Meldung', async ({ page }) => {
+  collectDialogs(page);
+  const failing = { status: 400, error: 'Kein Recht' };
+  await resetBot({ 'embeds/post-now': failing, 'embeds/delete': failing });
+  await page.goto(guildPath('embeds/'));
+  await page.locator('[data-post-now]').first().click();
+  await expect(toast(page, 'error')).toBeVisible();
+  await page.locator('[data-remove-embed]').first().click();   // klappt auch nicht: Fehler bleibt
+  await waitForBotCall('embeds/delete');
+  await expect(toast(page, 'error')).toHaveCount(1);
+  await resetBot();
+  await page.locator('[data-post-now]').first().click();
+  await expect(toast(page, 'success')).toBeVisible();
+  await expect(toast(page, 'error')).toHaveCount(0);
+
+  await resetBot({ 'embeds/delete': failing });
+  await page.locator('[data-remove-embed]').first().click();
+  await expect(toast(page, 'error')).toBeVisible();
+  await resetBot();
+  await page.locator('[data-remove-embed]').first().click();   // Löschen meldet nichts, der Fehler ist trotzdem erledigt
+  await expect(toast(page, 'error')).toHaveCount(0);
+});
+
+test('Glocke: „Gelesen“ klappt beim zweiten Versuch — der Fehler ist weg', async ({ page }) => {
+  const issue = { key: 'roles', severity: 'warn', text: 'Rolle zu tief', dismissed: false };
+  const list = { 'guild/health-issues': { data: { issues: [issue] } } };
+  await resetBot({ ...list, 'guild/health-dismiss': { status: 500, error: 'internal_error' } });
+  await page.goto(guildPath('levels/'));
+  await page.click('#notifications-btn');
+  const dismiss = page.locator('#notifications-list [data-issue-key] button').first();
+  await dismiss.click();
+  await expect(toast(page, 'error')).toBeVisible();
+  await resetBot({ 'guild/health-dismiss': { data: { issues: [{ ...issue, dismissed: true }] } } });
+  await dismiss.click();
+  await expect(toast(page, 'error')).toHaveCount(0);
+});
+
+test('zwei Aufrufe: der Fehler des zweiten bleibt, obwohl der erste geklappt hat', async ({ page }) => {
+  await resetBot({ 'stream_alerts/set-uploads': { status: 400, error: 'Kein Recht' } });
+  await page.goto(guildPath('stream-alerts/#youtube'));
+  await page.locator('[data-tab-group="youtube"] [data-edit-sub]').first().click();
+  await page.fill('#edit-youtube-message', 'Neu');
+  await page.locator('[data-editor="youtube"] [data-editor-save]').click();
+  await waitForBotCall('stream_alerts/set-uploads');
+  await expect(toast(page, 'error')).toBeVisible();
+});
+
 test.describe('Handy', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

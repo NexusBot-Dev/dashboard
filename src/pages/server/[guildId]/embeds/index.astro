@@ -179,11 +179,11 @@ const i18n = {
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.internal_name_label')}</label>
+          <label for="embed-name-input" class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.internal_name_label')}</label>
           <input type="text" id="embed-name-input" maxlength="100" placeholder={t('embeds.internal_name_placeholder')} class="read-only:opacity-60 read-only:cursor-not-allowed w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('tickets.target_channel_label')}</label>
+          <label for="embed-channel-select" class="block text-xs font-medium text-slate-300 mb-1.5">{t('tickets.target_channel_label')}</label>
           <select id="embed-channel-select" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
             <option value="">{t('common.please_select')}</option>
             {channels.map((ch) => <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden}>#{ch.name}</option>)}
@@ -192,14 +192,14 @@ const i18n = {
       </div>
 
       <div class="mb-3">
-        <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.title_optional_label')}</label>
+        <label for="embed-title-input" class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.title_optional_label')}</label>
         <input type="text" id="embed-title-input" maxlength="256" placeholder={t('embeds.title_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
       </div>
 
       <MarkdownToolbar target="embed-description-input" />
 
       <div class="mb-3">
-        <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.content_label')}</label>
+        <label for="embed-description-input" class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.content_label')}</label>
         <textarea id="embed-description-input" rows="4" maxlength="4000" placeholder={t('embeds.content_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"></textarea>
       </div>
 
@@ -222,11 +222,11 @@ const i18n = {
       {premiumActive ? (
         <div class="flex items-end gap-3 flex-wrap">
           <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.date_label')}</label>
+            <label for="schedule-date-input" class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.date_label')}</label>
             <input type="date" id="schedule-date-input" class="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.time_label')}</label>
+            <label for="schedule-time-input" class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.time_label')}</label>
             <input type="time" id="schedule-time-input" class="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
           </div>
           <button id="confirm-schedule-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors">{t('embeds.schedule_confirm_btn')}</button>

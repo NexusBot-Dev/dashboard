@@ -948,8 +948,11 @@ test.describe('Tab „Streamplan“', () => {
     // Der Bot meldet beim Einschalten: Recht fehlt, der Abgleich hat deshalb nichts angelegt
     const missing = { ...SCHEDULE, entries: [{ ...SCHEDULE.entries[0], enabled: false, events: 0 }], can_create_events: false };
     await resetBot({ 'stream_alerts/schedule-toggle': { data: missing } });
+    const label = t('stream_alerts.schedule_toggle_label', { name: SCHEDULE.entries[0].streamer_name });   // für Screenreader
+    await expect(scheduleSwitch(page, 11)).toHaveAttribute('aria-label', label);
     await scheduleSwitch(page, 11).click();
     await expect(page.locator('#schedule-permission-warning')).toBeVisible();
+    await expect(scheduleSwitch(page, 11)).toHaveAttribute('aria-label', label);   // Zeile vom Skript neu gebaut
     await expect(page.locator('#schedule-permission-warning')).toHaveText(t('stream_alerts.schedule_missing_permission'));
 
     await resetBot({ 'stream_alerts/schedule-toggle': { data: SCHEDULE } });   // Recht wieder da
@@ -960,7 +963,7 @@ test.describe('Tab „Streamplan“', () => {
   test('ohne Twitch-Kanal ein Hinweis, ohne Antwort des Bots eine Meldung', async ({ page }) => {
     await resetBot(withSchedule({ entries: [] }));
     await openSchedule(page);
-    await expect(page.locator('#no-schedule-msg')).toHaveText(t('stream_alerts.schedule_no_twitch'));
+    await expect(page.locator('#no-schedule-msg')).toHaveText(t('stream_alerts.schedule_no_twitch', { tab: t('stream_alerts.tab_alerts') }));
 
     await resetBot({ 'stream_alerts/schedule': { status: 500, error: 'internal_error' } });
     await page.reload();

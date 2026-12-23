@@ -294,6 +294,7 @@ function renderSchedule(overview: ScheduleOverview, config: StreamAlertsConfig) 
     errorEl.textContent = error;
     errorEl.classList.toggle('hidden', !error);
     const toggle = row.querySelector<HTMLButtonElement>('[data-schedule-toggle]')!;
+    toggle.setAttribute('aria-label', texts.toggleLabel.replace('{name}', entry.streamer_name));
     setSwitch(toggle, entry.enabled);
     toggle.disabled = !config.botOnline || !scheduleCanToggle(entry, overview);
     const image = row.querySelector<HTMLSelectElement>('[data-schedule-image]')!;

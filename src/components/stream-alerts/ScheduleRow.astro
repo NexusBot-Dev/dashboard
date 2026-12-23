@@ -36,5 +36,6 @@ const sources = entry ? scheduleImageOptions(entry, premium) : SCHEDULE_IMAGE_SO
     class:list={['px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50', { hidden: !entry || !scheduleImageSelectable(entry) }]}>
     {sources.map((source) => <option value={source} selected={entry?.image_source === source}>{texts.images[source]}</option>)}
   </select>
-  <Switch checked={entry?.enabled ?? false} disabled={disabled} data-schedule-toggle="" />
+  <Switch checked={entry?.enabled ?? false} disabled={disabled} data-schedule-toggle=""
+    aria-label={entry && texts.toggleLabel.replace('{name}', entry.streamer_name)} />
 </div>

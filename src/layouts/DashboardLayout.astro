@@ -21,6 +21,7 @@ interface Props {
 }
 const session = await loadSession(Astro.locals, Astro.cookies);
 const lang = Astro.locals.lang;
+const t = Astro.locals.t;
 
 const currentUser = session ? {
   username: session.username || 'Benutzer',
@@ -72,11 +73,14 @@ if (premiumExpiresAt) {
     <ClientRouter />
   </head>
   <body class="bg-[#09090b] text-slate-100">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[210] focus:px-4 focus:py-2 focus:rounded-lg focus:text-sm focus:font-semibold focus:bg-primary-500 focus:text-slate-900">
+      {t('common.skip_to_content')}
+    </a>
     <noscript>
       <div class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/95 text-white p-6 text-center">
         <div>
-          <p class="text-lg font-semibold mb-2">JavaScript wird benötigt</p>
-          <p class="text-sm text-slate-300">Das Dashboard benötigt aktiviertes JavaScript, um zu funktionieren.</p>
+          <p class="text-lg font-semibold mb-2">{t('common.noscript_title')}</p>
+          <p class="text-sm text-slate-300">{t('common.noscript_text')}</p>
         </div>
       </div>
     </noscript>
@@ -95,7 +99,7 @@ if (premiumExpiresAt) {
             isOwner={isOwner}
         />
 
-      <main class="flex-1">
+      <main id="main" tabindex="-1" class="flex-1 scroll-mt-32 md:scroll-mt-16 focus:outline-none">
         <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <slot />
         </div>
@@ -103,20 +107,7 @@ if (premiumExpiresAt) {
       <Footer />
     </div>
     <script>
-      function setupMobileSidebar() {
-        const btn = document.getElementById('mobile-sidebar-btn');
-        const sidebar = document.querySelector('aside');
-        if (btn && sidebar) {
-          const newBtn = btn.cloneNode(true);
-          btn.parentNode?.replaceChild(newBtn, btn);
-          newBtn.addEventListener('click', () => {
-            sidebar.classList.toggle('hidden');
-            sidebar.classList.toggle('flex');
-          });
-        }
-      }
-      setupMobileSidebar();
-      document.addEventListener('astro:page-load', setupMobileSidebar);
+      import '../scripts/mobile-sidebar';
     </script>
   </body>
 </html>

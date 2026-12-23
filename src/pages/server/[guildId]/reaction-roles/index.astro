@@ -121,7 +121,7 @@ const i18n = {
     {groups.length === 0 && <p class="text-sm text-slate-400 py-2">{t('reaction_roles.no_groups')}</p>}
 
     <div id="group-form" class="hidden mt-4 pt-4 border-t border-slate-800">
-      <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.group_name_label')}</label>
+      <label for="new-group-name-input" class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.group_name_label')}</label>
       <div class="flex gap-2">
         <input type="text" id="new-group-name-input" maxlength="100" placeholder={t('reaction_roles.group_name_placeholder')} class="flex-1 px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
         <button id="confirm-group-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors">{t('common.create')}</button>
@@ -189,18 +189,18 @@ const i18n = {
       <p id="message-form-title" class="text-sm font-semibold text-white mb-3">{t('reaction_roles.new_message_form_title')}</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
         <div id="new-msg-channel-wrap">
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.channel_label')}</label>
+          <label for="new-msg-channel" class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.channel_label')}</label>
           <select id="new-msg-channel" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
             {channels.map((ch) => <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} data-channel-name={ch.name}>#{ch.name}</option>)}
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.title_label')}</label>
+          <label for="new-msg-title" class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.title_label')}</label>
           <input type="text" id="new-msg-title" maxlength="256" placeholder={t('reaction_roles.title_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
         </div>
       </div>
       <div class="mb-4">
-        <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.description_label')}</label>
+        <label for="new-msg-desc" class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.description_label')}</label>
 
         <MarkdownToolbar target="new-msg-desc" />
 
@@ -212,7 +212,7 @@ const i18n = {
         </div>
       </div>
       <div id="new-msg-display-wrap" class="mb-4">
-        <label class="block text-xs font-medium text-slate-300 mb-1.5">
+        <label for="new-msg-display-mode" class="block text-xs font-medium text-slate-300 mb-1.5">
           {t('reaction_roles.display_mode_label')} {!premiumActive && <span class="text-xs font-normal text-slate-400">{t('reaction_roles.premium_dropdown_hint')}</span>}
         </label>
         <select id="new-msg-display-mode" class="w-full max-w-xs px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
@@ -231,7 +231,7 @@ const i18n = {
       <p class="text-sm font-semibold text-white mb-3">{t('reaction_roles.new_entry_form_title')}</p>
 
       <div class="mb-3">
-        <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.role_label')}</label>
+        <label for="entry-role-select" class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.role_label')}</label>
         <select id="entry-role-select" class="w-full max-w-sm px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
           {allRoles.map((r) => <option value={r.id} data-role-name={r.name}>{r.name}</option>)}
         </select>
@@ -248,7 +248,7 @@ const i18n = {
       </div>
 
       <div class="mb-4">
-        <label class="block text-xs font-medium text-slate-300 mb-1.5">
+        <label for="entry-mode-select" class="block text-xs font-medium text-slate-300 mb-1.5">
           {t('reaction_roles.mode_label')} {!premiumActive && <span class="text-xs font-normal text-slate-400">{t('reaction_roles.premium_unique_hint')}</span>}
         </label>
         <select id="entry-mode-select" class="w-full max-w-xs px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
@@ -258,7 +258,7 @@ const i18n = {
       </div>
 
       <div id="entry-group-wrap" class="hidden mb-4">
-        <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.group_label')}</label>
+        <label for="entry-group-select" class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.group_label')}</label>
         <select id="entry-group-select" class="w-full max-w-xs px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
           <option value="">{t('reaction_roles.no_group_option')}</option>
           {groups.map((g) => <option value={g.id}>{g.name}</option>)}

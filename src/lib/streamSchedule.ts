@@ -49,7 +49,8 @@ export interface ScheduleTexts {
   limitReached: string;   // enthält "{limit}"
   limitPremium: string;   // enthält "{limit}" und "{max}"
   images: Record<ScheduleImageSource, string>;   // Namen der Bildquellen für die Auswahl
-  customButton: string;   // Button „Text & Bild“
+  customButton: string;
+  toggleLabel: string;   // enthält "{name}"   // Button „Text & Bild“
   customSet: string;      // Zusatz in der Statuszeile, wenn ein eigener Text gilt
 }
 

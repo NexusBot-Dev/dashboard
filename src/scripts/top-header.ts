@@ -50,6 +50,10 @@ function initLangSwitcher() {
     }
   });
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') dropdown.classList.add('hidden');
+  });
+
   dropdown.querySelectorAll<HTMLElement>('[data-lang-option]').forEach((opt) => {
     opt.addEventListener('click', async () => {
       const lang = opt.dataset.langOption;

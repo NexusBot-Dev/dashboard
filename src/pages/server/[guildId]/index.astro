@@ -5,11 +5,12 @@ import Badge from '../../../components/Badge.astro';
 import VoteBox from '../../../components/VoteBox.astro';
 import pool from '../../../lib/db';
 import { callGuildAction } from '../../../lib/botApi';
+import { intlLocale } from '../../../i18n';
 
 const { guildId } = Astro.params;
 const t = Astro.locals.t;
 const lang = Astro.locals.lang;
-const numberLocale = lang === 'en' ? 'en-US' : 'de-DE';
+const numberLocale = intlLocale(lang);
 
 const MODULE_KEYS = ['levels', 'welcome', 'auto_roles', 'reaction_roles', 'boosts', 'automod', 'stream_alerts', 'tickets'] as const;
 

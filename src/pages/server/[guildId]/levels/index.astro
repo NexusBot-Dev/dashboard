@@ -135,11 +135,11 @@ const pageConfig = {
       <h2 class="text-base font-bold text-white mb-4">{t('levels.xp_section_title')}</h2>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('levels.xp_min_label')}</label>
+          <label for="xp-min-input" class="block text-xs font-medium text-slate-300 mb-1.5">{t('levels.xp_min_label')}</label>
           <input type="number" id="xp-min-input" min="1" max="1000" value={xpMin} data-initial={xpMin} disabled={!botOnline} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('levels.xp_max_label')}</label>
+          <label for="xp-max-input" class="block text-xs font-medium text-slate-300 mb-1.5">{t('levels.xp_max_label')}</label>
           <input type="number" id="xp-max-input" min="1" max="1000" value={xpMax} data-initial={xpMax} disabled={!botOnline} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50" />
         </div>
         <div>
@@ -182,7 +182,7 @@ const pageConfig = {
     <section class="rounded-xl glass-panel p-6 mb-6">
       <h2 class="text-base font-bold text-white mb-1">{t('levels.levelup_section_title')}</h2>
       <p class="text-sm text-slate-400 mb-4">{t('levels.levelup_section_desc')}</p>
-      <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('levels.levelup_channel_label')}</label>
+      <label for="levelup-channel-select" class="block text-xs font-medium text-slate-300 mb-1.5">{t('levels.levelup_channel_label')}</label>
       <select id="levelup-channel-select" data-initial={levelupChannelId} disabled={!botOnline} class="w-full sm:w-80 px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
         <option value="" selected={levelupChannelId === ''}>{t('levels.levelup_channel_default')}</option>
         {channels.map((ch) => (
@@ -204,7 +204,7 @@ const pageConfig = {
       <p id="xp-excluded-empty" class="text-sm text-slate-400 mb-1">{t('levels.exclude_none')}</p>
       <p id="xp-exclude-count" class="text-xs text-slate-400 mb-4"></p>
       <div class="flex flex-col sm:flex-row gap-3">
-        <select id="xp-exclude-select" disabled class="w-full sm:w-80 px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"></select>
+        <select id="xp-exclude-select" disabled aria-label={t('levels.exclude_select_placeholder')} class="w-full sm:w-80 px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"></select>
         <button id="add-xp-exclude-btn" type="button" disabled class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
           {t('common.add')}
         </button>
@@ -245,11 +245,11 @@ const pageConfig = {
         <p id="level-role-form-title" class="text-sm font-semibold text-white mb-3">{t('levels.role_form_add_title')}</p>
         <div class="grid grid-cols-1 sm:grid-cols-[100px_1fr] gap-3 mb-3">
           <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('levels.level_label')}</label>
+            <label for="new-level-input" class="block text-xs font-medium text-slate-300 mb-1.5">{t('levels.level_label')}</label>
             <input type="number" id="new-level-input" min="1" max="1000" placeholder={t('levels.level_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('levels.role_label')}</label>
+            <label for="new-role-select" class="block text-xs font-medium text-slate-300 mb-1.5">{t('levels.role_label')}</label>
             <select id="new-role-select" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
               <option value="">{t('common.please_select')}</option>
               {allRoles.map((r) => <option value={r.id}>{r.name}</option>)}

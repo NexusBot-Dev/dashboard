@@ -36,7 +36,7 @@ const navLinks = DASHBOARD_NAV_LINKS
   });
 ---
 
-<aside class="hidden md:flex fixed top-0 left-0 h-screen w-64 flex-col glass-panel border-y-0 border-l-0 z-[90]">
+<aside id="sidebar" class="hidden md:flex fixed top-0 left-0 h-screen w-64 flex-col glass-panel border-y-0 border-l-0 z-[90]">
   <!-- Logo -->
   <div class="flex-shrink-0 px-4 h-16 flex items-center border-b border-slate-800">
     <a href="/" class="flex items-center gap-2 group">
@@ -72,10 +72,13 @@ const navLinks = DASHBOARD_NAV_LINKS
   </nav>
 </aside>
 
+<!-- Mobile: Fläche neben dem offenen Menü, Tippen schließt es (src/scripts/mobile-sidebar.ts) -->
+<div id="mobile-sidebar-backdrop" class="hidden md:hidden fixed inset-0 z-[85] bg-black/50" aria-hidden="true"></div>
+
 <!-- Mobile: Top-Bar mit Hamburger-Trigger -->
 <div class="md:hidden fixed top-0 left-0 right-0 h-14 glass-panel z-[100] flex items-center justify-between px-4">
   <span class="font-heading font-bold text-xl text-white">{BRAND_NAME}</span>
-  <button id="mobile-sidebar-btn" class="p-2 rounded-md text-slate-300 hover:bg-slate-800" aria-label={t('nav.open_navigation')}>
+  <button type="button" id="mobile-sidebar-btn" aria-controls="sidebar" aria-expanded="false" class="p-2 rounded-md text-slate-300 hover:bg-slate-800" aria-label={t('nav.open_navigation')}>
     <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
     </svg>

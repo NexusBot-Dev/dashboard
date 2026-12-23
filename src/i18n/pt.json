@@ -1,6 +1,14 @@
 {
+  "not_found": {
+    "title": "Página não encontrada",
+    "text": "Esta página não existe (ou não existe mais). Talvez tenha sido movida ou excluída.",
+    "home_btn": "Ir para o início"
+  },
   "common": {
     "save": "Salvar",
+    "skip_to_content": "Pular para o conteúdo",
+    "noscript_title": "JavaScript é necessário",
+    "noscript_text": "O painel só funciona com o JavaScript ativado.",
     "try_again": "Tentar novamente",
     "saving": "Salvando...",
     "cancel": "Cancelar",
@@ -138,7 +146,8 @@
     "schedule_desc": "As datas da agenda da Twitch aparecem como eventos do servidor – para os próximos {days} dias. O bot verifica a cada hora e atualiza ou remove eventos quando a agenda muda.",
     "schedule_premium_hint": "Com o Premium: até {max} streamers.",
     "schedule_missing_permission": "Falta ao bot a permissão “Criar eventos”. Enquanto ela faltar, não é possível criar eventos.",
-    "schedule_no_twitch": "Ainda não há nenhum canal da Twitch monitorado. Adicione um primeiro na aba “Alertas”.",
+    "schedule_no_twitch": "Ainda não há nenhum canal da Twitch monitorado. Adicione um primeiro na aba “{tab}”.",
+    "schedule_toggle_label": "Agenda de lives de {name}",
     "schedule_off": "Desligado",
     "schedule_events": "Ligado · Próximos eventos: {count}",
     "schedule_err_missing_permission": "Falta ao bot a permissão “Criar eventos”.",

@@ -59,7 +59,7 @@ const channelOptions = rule ? [...channels, ...rule.exempt_channel_ids.filter((i
         {t('automod.adopt_btn')}
       </button>
     ) : (
-      <Switch checked={enabled} data-automod-toggle={kind} disabled={!botOnline || (needsCommunity && !enabled)} />
+      <Switch checked={enabled} data-automod-toggle={kind} disabled={!botOnline || (needsCommunity && !enabled)} aria-label={title} />
     )}
   </div>
 

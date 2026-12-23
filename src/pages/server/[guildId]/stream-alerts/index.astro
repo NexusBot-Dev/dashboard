@@ -118,6 +118,7 @@ const scheduleTexts: ScheduleTexts = {
     custom: t('stream_alerts.schedule_image_custom'),
   },
   customButton: t('stream_alerts.schedule_custom_button'),
+  toggleLabel: t('stream_alerts.schedule_toggle_label'),     // enthält "{name}"
   customSet: t('stream_alerts.schedule_custom_set'),
 };
 // Editor „Text & Bild“ (Premium): Texte fürs Skript
@@ -215,11 +216,11 @@ const pageConfig = {
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {Object.entries(PLATFORM_META).map(([key, meta]) => (
               <div>
-                <label class="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5">
+                <label for={`ping-role-${key}`} class="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5">
                   <PlatformIcon platform={key} class={`w-4 h-4 ${meta.colorClass}`} />
                   <span>{meta.label}</span>
                 </label>
-                <select data-ping-role={key} data-initial={pingRoles[key] ?? ''} disabled={!botOnline} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
+                <select id={`ping-role-${key}`} data-ping-role={key} data-initial={pingRoles[key] ?? ''} disabled={!botOnline} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
                   <option value="">{t('common.none')}</option>
                   {roles.map((r) => <option value={r.id} selected={r.id === pingRoles[key]}>{r.name}</option>)}
                 </select>
@@ -228,8 +229,8 @@ const pageConfig = {
           </div>
         ) : (
           <div class="max-w-xs">
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.role_all_platforms_label')}</label>
-            <select data-ping-role="all" data-initial={pingRoles.all ?? ''} disabled={!botOnline} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
+            <label for="ping-role-all" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.role_all_platforms_label')}</label>
+            <select id="ping-role-all" data-ping-role="all" data-initial={pingRoles.all ?? ''} disabled={!botOnline} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
               <option value="">{t('common.none')}</option>
               {roles.map((r) => <option value={r.id} selected={r.id === pingRoles.all}>{r.name}</option>)}
             </select>
@@ -284,17 +285,17 @@ const pageConfig = {
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
             <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.platform_label')}</label>
+              <label for="new-sub-platform" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.platform_label')}</label>
               <select id="new-sub-platform" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
                 {Object.entries(PLATFORM_META).map(([key, meta]) => <option value={key}>{meta.label}</option>)}
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.username_label')}</label>
+              <label for="new-sub-username" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.username_label')}</label>
               <input type="text" id="new-sub-username" maxlength="200" placeholder={t('stream_alerts.username_placeholder', { name: previewDisplayName })} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.target_channel_label')}</label>
+              <label for="new-sub-channel" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.target_channel_label')}</label>
               <select id="new-sub-channel" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
                 {channels.map((ch) => <option value={ch.id} hidden={ch.hidden} disabled={ch.hidden} data-channel-name={ch.name}>#{ch.name}</option>)}
               </select>
@@ -302,7 +303,7 @@ const pageConfig = {
           </div>
 
           <div class="mb-4">
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.message_label')}</label>
+            <label for="new-sub-message" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.message_label')}</label>
             <input type="text" id="new-sub-message" maxlength={MESSAGE_MAX_LENGTH} placeholder={t('stream_alerts.message_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
           </div>
 
@@ -335,7 +336,7 @@ const pageConfig = {
         <div id="link-form" class="hidden mt-4 pt-4 border-t border-slate-800">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
             <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.channel_a_label')}</label>
+              <label for="link-sub-a" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.channel_a_label')}</label>
               <select id="link-sub-a" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
                 {linkGroups.map(([platform, options]) => (
                   <optgroup label={PLATFORM_META[platform].label} data-platform={platform}>
@@ -345,7 +346,7 @@ const pageConfig = {
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.channel_b_label')}</label>
+              <label for="link-sub-b" class="block text-xs font-medium text-slate-300 mb-1.5">{t('stream_alerts.channel_b_label')}</label>
               <select id="link-sub-b" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
                 {linkGroups.map(([platform, options]) => (
                   <optgroup label={PLATFORM_META[platform].label} data-platform={platform}>
@@ -422,7 +423,7 @@ const pageConfig = {
               ))}
             </div>
             <p class:list={['text-xs text-slate-400 mt-3', { hidden: !scheduleLimitText }]} id="schedule-limit-note">{scheduleLimitText}</p>
-            <p class:list={['text-sm text-slate-400 mt-5', { hidden: schedule.entries.length > 0 }]} id="no-schedule-msg">{t('stream_alerts.schedule_no_twitch')}</p>
+            <p class:list={['text-sm text-slate-400 mt-5', { hidden: schedule.entries.length > 0 }]} id="no-schedule-msg">{t('stream_alerts.schedule_no_twitch', { tab: t('stream_alerts.tab_alerts') })}</p>
             <template id="schedule-row-template"><ScheduleRow texts={scheduleTexts} disabled={!botOnline} botOnline={botOnline} premium={schedule.premium_active} imageLabel={t('stream_alerts.schedule_image_label')} /></template>
 
             <!-- Text & Bild eines Kanals (Premium). Verhalten: src/scripts/pages/stream-alerts.ts (setupScheduleCustom) -->

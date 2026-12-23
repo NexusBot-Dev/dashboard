@@ -48,7 +48,8 @@ const LANG_LABELS: Record<Lang, { flag: string; short: string; name: string }> =
 };
 ---
 
-<header class="sticky top-0 z-[80] w-full glass-panel border-x-0 border-t-0 rounded-none bg-slate-900/70 backdrop-blur-md">
+{/* Auf dem Handy liegt mit Server-Kontext die obere Leiste (Sidebar.astro, 56 px) darüber: darunter kleben, sonst verdeckt sie alles */}
+<header class:list={["sticky z-[80] w-full glass-panel border-x-0 border-t-0 rounded-none bg-slate-900/70 backdrop-blur-md", guildId ? "top-14 md:top-0" : "top-0"]}>
   <div class="flex items-center justify-between h-16 px-6">
     <!-- Linker Bereich: Server-Switcher / Zurück zur Homepage / Leer -->
     <div class="flex items-center">

@@ -1,6 +1,14 @@
 {
+  "not_found": {
+    "title": "Seite nicht gefunden",
+    "text": "Diese Seite gibt es nicht (mehr). Vielleicht wurde sie verschoben oder gelöscht.",
+    "home_btn": "Zur Startseite"
+  },
   "common": {
     "save": "Speichern",
+    "skip_to_content": "Zum Inhalt springen",
+    "noscript_title": "JavaScript wird benötigt",
+    "noscript_text": "Das Dashboard funktioniert nur mit aktiviertem JavaScript.",
     "try_again": "Erneut versuchen",
     "saving": "Speichert...",
     "cancel": "Abbrechen",
@@ -138,7 +146,8 @@
     "schedule_desc": "Termine aus dem Twitch-Streamplan erscheinen als Server-Events – für die nächsten {days} Tage. Der Bot gleicht stündlich ab und passt Events an oder entfernt sie, wenn sich der Plan ändert.",
     "schedule_premium_hint": "Mit Premium: bis zu {max} Streamer.",
     "schedule_missing_permission": "Dem Bot fehlt das Recht „Events erstellen“. Solange es fehlt, kann er keine Events anlegen.",
-    "schedule_no_twitch": "Noch kein Twitch-Kanal wird überwacht. Füge im Tab „Alerts“ zuerst einen hinzu.",
+    "schedule_no_twitch": "Noch kein Twitch-Kanal wird überwacht. Füge im Tab „{tab}“ zuerst einen hinzu.",
+    "schedule_toggle_label": "Streamplan für {name}",
     "schedule_off": "Aus",
     "schedule_events": "An · Kommende Events: {count}",
     "schedule_err_missing_permission": "Dem Bot fehlt das Recht „Events erstellen“.",

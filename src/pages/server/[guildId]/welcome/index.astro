@@ -223,6 +223,7 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
             type="button"
             role="switch"
             id="goodbye-toggle"
+            aria-label={t('welcome.goodbye_title')}
             aria-checked={goodbyeEnabled}
             data-initial={String(goodbyeEnabled)}
             disabled={!botOnline}

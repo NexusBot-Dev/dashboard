@@ -1,6 +1,14 @@
 {
+  "not_found": {
+    "title": "Página no encontrada",
+    "text": "Esta página no existe (o ya no). Quizá se movió o se eliminó.",
+    "home_btn": "Ir al inicio"
+  },
   "common": {
     "save": "Guardar",
+    "skip_to_content": "Saltar al contenido",
+    "noscript_title": "Se necesita JavaScript",
+    "noscript_text": "El panel solo funciona con JavaScript activado.",
     "try_again": "Reintentar",
     "saving": "Guardando...",
     "cancel": "Cancelar",
@@ -138,7 +146,8 @@
     "schedule_desc": "Las fechas del horario de Twitch aparecen como eventos del servidor, para los próximos {days} días. El bot revisa cada hora y actualiza o elimina eventos cuando cambia el horario.",
     "schedule_premium_hint": "Con Premium: hasta {max} streamers.",
     "schedule_missing_permission": "Al bot le falta el permiso «Crear eventos». Mientras falte, no puede crear eventos.",
-    "schedule_no_twitch": "Todavía no se monitoriza ningún canal de Twitch. Añade uno primero en la pestaña «Alertas».",
+    "schedule_no_twitch": "Todavía no se monitoriza ningún canal de Twitch. Añade uno primero en la pestaña «{tab}».",
+    "schedule_toggle_label": "Horario de streams de {name}",
     "schedule_off": "Desactivado",
     "schedule_events": "Activado · Próximos eventos: {count}",
     "schedule_err_missing_permission": "Al bot le falta el permiso «Crear eventos».",

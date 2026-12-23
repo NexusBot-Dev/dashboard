@@ -2,8 +2,9 @@
 // Markup: <div data-channel-setting="<settings-feld>"> mit <select data-initial="..."> und <button data-role="save">.
 import type { DashboardApi } from './dashboard-api';
 import { watchUnsaved } from './unsaved-changes';
+import { toastError, toastSaved } from './toast';
 
-export function setupChannelSettings(api: DashboardApi, saveLabels: { save: string; saving: string }) {
+export function setupChannelSettings(api: DashboardApi, saveLabels: { save: string; saving: string }, onSaved?: () => void) {
   document.querySelectorAll<HTMLElement>('[data-channel-setting]').forEach((root) => {
     if (root.dataset.bound === 'true') return;
     root.dataset.bound = 'true';
@@ -23,8 +24,10 @@ export function setupChannelSettings(api: DashboardApi, saveLabels: { save: stri
       try {
         await api.saveSettings({ [field]: select.value });
         select.dataset.initial = select.value;
+        toastSaved();
+        onSaved?.();
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastError(err instanceof Error ? err.message : String(err));
       } finally {
         saveBtn.textContent = saveLabels.save;
         refresh();

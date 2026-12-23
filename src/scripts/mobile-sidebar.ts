@@ -17,8 +17,11 @@ const isOpen = () => el('mobile-sidebar-btn')?.getAttribute('aria-expanded') ===
 // Einmal am Dokument statt an den Elementen: gilt so auch nach einem Seitenwechsel
 document.addEventListener('click', (event) => {
   const target = event.target as Element | null;
-  if (target?.closest('#mobile-sidebar-btn')) setOpen(!isOpen());
-  else if (target?.closest('#mobile-sidebar-backdrop')) setOpen(false);
+  if (target?.closest('#mobile-sidebar-btn')) {
+    setOpen(!isOpen());
+    // Das Menü steht im Dokument vor dem Knopf: Ohne das ginge es mit Tab dahinter weiter
+    if (isOpen()) el('sidebar')?.querySelector<HTMLElement>('nav a')?.focus({ preventScroll: true });
+  } else if (target?.closest('#mobile-sidebar-backdrop')) setOpen(false);
 });
 
 document.addEventListener('keydown', (event) => {

@@ -2,6 +2,7 @@
 // Speichert sofort über die Bot-Schnittstelle modules/toggle; schlägt das fehl, springt der Schalter zurück.
 import { createDashboardApi, readPageConfig, type ApiMessages } from './dashboard-api';
 import { isSwitchOn, setSwitch } from './switch';
+import { toastError } from './toast';
 
 interface ModuleToggleConfig {
   guildId: string;
@@ -36,10 +37,10 @@ function setupToggle(root: HTMLElement) {
     toggle.disabled = enableBtn.disabled = true;
     try {
       await api.callModuleAction('modules', 'toggle', { changes: { [moduleKey]: enabled } });
-      if (!enabled) root.dispatchEvent(new Event('module-off'));
+      root.dispatchEvent(new Event(enabled ? 'module-on' : 'module-off'));
     } catch (err) {
       show(before);
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       toggle.disabled = enableBtn.disabled = false;
     }

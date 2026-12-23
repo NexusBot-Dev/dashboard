@@ -3,6 +3,7 @@
 import { renderPreview } from '../lib/discordMarkdown';
 import type { DashboardApi } from './dashboard-api';
 import { watchForm } from './unsaved-changes';
+import { toastError, toastSaved } from './toast';
 
 interface EditorConfig {
   module: 'welcome' | 'boosts';
@@ -101,7 +102,7 @@ function setupEditor(root: HTMLElement, api: DashboardApi) {
 
   confirmBtn.addEventListener('click', async () => {
     const text = textarea.value.trim();
-    if (!text) { alert(i18n.alertMessageRequired); return; }
+    if (!text) { toastError(i18n.alertMessageRequired); return; }
 
     confirmBtn.disabled = true;
     try {
@@ -118,8 +119,9 @@ function setupEditor(root: HTMLElement, api: DashboardApi) {
         refreshState();
       }
       closeForm();
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmBtn.disabled = false;
     }
@@ -143,7 +145,7 @@ function setupEditor(root: HTMLElement, api: DashboardApi) {
         row.remove();
         refreshState();
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       }
     }
   });

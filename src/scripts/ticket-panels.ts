@@ -5,6 +5,7 @@ import { renderDiscordMarkdown } from '../lib/discordMarkdown';
 import { plainEmojiText } from '../lib/emoji';
 import { byId, type DashboardApi } from './dashboard-api';
 import { watchForm } from './unsaved-changes';
+import { reloadWithToast, toastError, toastSaved, type ToastKind } from './toast';
 
 export interface PanelInfo {
   id: number;
@@ -116,7 +117,7 @@ function setupPanelEditor(api: DashboardApi, i18n: PanelsI18n, panels: PanelInfo
         await api.callModuleAction('tickets', 'delete-panel', { panel_id: panel.id });
         location.reload();
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
         btn.disabled = false;
       }
     });
@@ -126,8 +127,8 @@ function setupPanelEditor(api: DashboardApi, i18n: PanelsI18n, panels: PanelInfo
     const name = nameInput.value.trim();
     const title = titleInput.value.trim();
     const description = descInput.value.trim();
-    if (!name) { alert(i18n.alertPanelNameRequired); return; }
-    if (!title || !description) { alert(i18n.alertTitleDescRequired); return; }
+    if (!name) { toastError(i18n.alertPanelNameRequired); return; }
+    if (!title || !description) { toastError(i18n.alertTitleDescRequired); return; }
 
     // Posten, wenn ein Kanal gewählt ist und das Panel dort noch nicht steht. Steht es schon dort,
     // aktualisiert der Bot die Nachricht beim Speichern selbst.
@@ -145,21 +146,21 @@ function setupPanelEditor(api: DashboardApi, i18n: PanelsI18n, panels: PanelInfo
       const body: Record<string, unknown> = { name, title, description, mode: modeSelect.value };
       if (editing) body.panel_id = editing.id;
       const saved = await api.callModuleAction<PanelInfo>('tickets', 'save-panel', body);
+      let message: [ToastKind, string?] = ['saved'];
       if (post) {
         try {
           const result = await api.callModuleAction<{ edited: boolean }>(
             'tickets', 'post-panel', { panel_id: saved.id, channel_id: channel }
           );
-          alert(result.edited ? i18n.alertPanelUpdated : i18n.alertPanelPosted);
+          message = ['success', result.edited ? i18n.alertPanelUpdated : i18n.alertPanelPosted];
         } catch (err) {
-          // Gespeichert ist das Panel trotzdem — Grund nennen, dann neu laden
-          alert(errorMessage(err));
+          message = ['error', errorMessage(err)];   // gespeichert ist das Panel trotzdem
         }
       }
       markSaved();
-      location.reload();
+      reloadWithToast(...message);
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
       saveBtn.disabled = false;
     }
   });
@@ -175,7 +176,7 @@ function setupImport(api: DashboardApi, i18n: PanelsI18n, panels: PanelInfo[]) {
 
   btn.addEventListener('click', async () => {
     const link = input.value.trim();
-    if (!link) { alert(i18n.alertImportLinkRequired); return; }
+    if (!link) { toastError(i18n.alertImportLinkRequired); return; }
 
     const panel = target?.value ? panels.find((p) => String(p.id) === target.value) ?? null : null;
     // Wie im Kontextmenü: Vor dem Löschen der bisherigen Nachricht des Ziel-Panels nachfragen.
@@ -190,10 +191,9 @@ function setupImport(api: DashboardApi, i18n: PanelsI18n, panels: PanelInfo[]) {
       const body: Record<string, unknown> = { link };
       if (panel) body.panel_id = panel.id;
       await api.callModuleAction('tickets', 'import-panel', body);
-      alert(i18n.alertPanelImported);
-      location.reload();
+      reloadWithToast('success', i18n.alertPanelImported);
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
       btn.disabled = false;
     }
   });
@@ -213,8 +213,9 @@ function setupCategoryPanels(api: DashboardApi) {
           panel_id: select.value ? Number(select.value) : null,
         });
         select.dataset.initial = select.value;
+        toastSaved();   // Auswahl speichert sofort, ohne Knopf
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
         select.value = select.dataset.initial ?? '';
       } finally {
         select.disabled = false;

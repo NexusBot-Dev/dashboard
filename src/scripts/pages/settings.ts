@@ -4,6 +4,7 @@
 import { byId, createDashboardApi, readPageConfig, type ApiMessages } from '../dashboard-api';
 import { allowLeaving, watchUnsaved } from '../unsaved-changes';
 import { setSwitch } from '../switch';
+import { clearProblems, toastError, toastOnNextPage, toastWarning } from '../toast';
 
 interface SettingsConfig {
   guildId: string;
@@ -107,12 +108,13 @@ function setupSettingsPage() {
     try {
       const data = await postSettings(guildId, changed);
       if (!data.ok) {
-        alert(i18n.saveErrorPrefix + (data.error || i18n.unknown));
+        toastError(i18n.saveErrorPrefix + (data.error || i18n.unknown));
         return;
       }
 
+      clearProblems();
       const warnings = data.data?.warnings ?? data.warnings ?? [];
-      if (warnings.length > 0) alert(warnings.join('\n'));
+      if (warnings.length > 0) toastWarning(warnings.join('\n'));
 
       // Gespeicherter Stand ist der neue Ausgangswert
       fields().forEach((el) => {
@@ -129,7 +131,7 @@ function setupSettingsPage() {
       }, 1200);
     } catch (err) {
       console.error(err);
-      alert(i18n.botUnreachable);
+      toastError(i18n.botUnreachable);
     } finally {
       saveBtn.disabled = false;
       saveBtn.textContent = i18n.save;
@@ -221,7 +223,7 @@ function setupDangerZone() {
       const result = await api.callModuleAction<{ left: boolean; deleted: boolean }>('guild', 'leave', {
         delete_now: deleteNow,
       });
-      if (deleteNow && !result.deleted) alert(i18n.deleteFailed);
+      if (deleteNow && !result.deleted) toastOnNextPage('error', i18n.deleteFailed);
       // Komplett neu laden: die Serverliste zeigt den Server danach mit Einladungs-Link
       allowLeaving();
       window.location.assign('/server/');

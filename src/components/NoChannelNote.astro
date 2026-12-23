@@ -1,0 +1,18 @@
+---
+// Hinweis unter dem Modul-Schalter: Modul an, aber ohne Channel tut Nexus nichts (Welcome, Boosts).
+// Dieselben Fälle meldet der Bot in der Glocke und in /diagnose (systems/health_checks.py).
+// Nach dem Umschalten oder Speichern aktualisiert ihn src/scripts/pages/welcome.ts.
+interface Props {
+  module: string;   // Schlüssel wie im Bot, z. B. "welcome"
+  text: string;
+  visible: boolean;
+}
+
+const { module, text, visible } = Astro.props;
+const t = Astro.locals.t;
+---
+
+<div data-no-channel-note={module} class:list={["mb-6 rounded-lg border border-amber-900/50 bg-amber-950/10 px-4 py-3", !visible && "hidden"]}>
+  <p class="text-sm font-semibold text-amber-400">{t('welcome.no_channel_title')}</p>
+  <p class="text-sm text-amber-400/90">{text}</p>
+</div>

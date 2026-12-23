@@ -1,58 +1,52 @@
 // Kopfleiste (src/components/TopHeader.astro): Benutzermenü, Sprache, Serverwechsel, Benachrichtigungen.
 // Als eigene Datei gebündelt, damit die Content-Security-Policy ohne 'unsafe-inline' auskommt
 // (nginx, siehe tests/e2e/support/csp.mjs).
+import { toastError } from './toast';
 
-/** Klick außerhalb von Menü und Knopf: Ziel des Ereignisses als Node (für contains) */
-const targetNode = (e: Event) => e.target as Node | null;
-
-function initUserDropdown() {
-  const btn = document.getElementById('user-menu-btn');
-  const dropdown = document.getElementById('user-dropdown');
-
-  if (!btn || !dropdown) return;
-
-  // Frischer Knopf ohne alte Listener (die Kopfleiste bleibt beim Seitenwechsel bestehen)
-  const newBtn = btn.cloneNode(true) as HTMLElement;
-  btn.parentNode?.replaceChild(newBtn, btn);
-
-  newBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    dropdown.classList.toggle('hidden');
-  });
-
-  document.addEventListener('click', (e) => {
-    if (!dropdown.contains(targetNode(e)) && e.target !== newBtn) {
-      dropdown.classList.add('hidden');
-    }
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      dropdown.classList.add('hidden');
-    }
-  });
+interface Menu {
+  btn: HTMLElement;
+  dropdown: HTMLElement;
 }
 
-function initLangSwitcher() {
-  const btn = document.getElementById('lang-switcher-btn');
-  const dropdown = document.getElementById('lang-dropdown');
-  if (!btn || !dropdown || btn.dataset.bound === 'true') return;
+let menus: Menu[] = [];
+
+const isOpen = ({ dropdown }: Menu) => !dropdown.classList.contains('hidden');
+
+function setOpen({ btn, dropdown }: Menu, open: boolean) {
+  dropdown.classList.toggle('hidden', !open);
+  btn.setAttribute('aria-expanded', String(open));
+}
+
+/** Knopf und Menü verbinden. null, wenn es sie auf der Seite nicht gibt oder sie schon verbunden sind. */
+function setupMenu(btnId: string, dropdownId: string): Menu | null {
+  const btn = document.getElementById(btnId);
+  const dropdown = document.getElementById(dropdownId);
+  if (!btn || !dropdown || btn.dataset.bound === 'true') return null;
   btn.dataset.bound = 'true';
+  const menu = { btn, dropdown };
+  menus = [...menus.filter((m) => m.btn.isConnected), menu];
+  btn.addEventListener('click', () => setOpen(menu, !isOpen(menu)));
+  return menu;
+}
 
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    dropdown.classList.toggle('hidden');
+// Einmal am Dokument statt je Menü: gilt so auch nach einem Seitenwechsel
+document.addEventListener('click', (event) => {
+  const target = event.target as Node | null;
+  menus.filter((m) => isOpen(m) && !m.btn.contains(target) && !m.dropdown.contains(target)).forEach((m) => setOpen(m, false));
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  menus.filter(isOpen).forEach((menu) => {
+    const focusInside = menu.dropdown.contains(document.activeElement);
+    setOpen(menu, false);
+    if (focusInside) menu.btn.focus();   // sonst landete der Fokus wieder am Seitenanfang
   });
+});
 
-  document.addEventListener('click', (e) => {
-    if (!dropdown.contains(targetNode(e)) && e.target !== btn) {
-      dropdown.classList.add('hidden');
-    }
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') dropdown.classList.add('hidden');
-  });
+function initLangSwitcher() {
+  const menu = setupMenu('lang-switcher-btn', 'lang-dropdown');
+  if (!menu) return;
+  const { dropdown } = menu;
 
   dropdown.querySelectorAll<HTMLElement>('[data-lang-option]').forEach((opt) => {
     opt.addEventListener('click', async () => {
@@ -67,33 +61,9 @@ function initLangSwitcher() {
         window.location.reload();
       } catch (err) {
         console.error(err);
-        alert(dropdown.dataset.textError);
+        toastError(dropdown.dataset.textError ?? '');
       }
     });
-  });
-}
-
-function initServerSwitcher() {
-  const btn = document.getElementById('server-switcher-btn');
-  const dropdown = document.getElementById('server-switcher-dropdown');
-  if (!btn || !dropdown || btn.dataset.bound === 'true') return;
-  btn.dataset.bound = 'true';
-
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    dropdown.classList.toggle('hidden');
-  });
-
-  document.addEventListener('click', (e) => {
-    if (!dropdown.contains(targetNode(e)) && e.target !== btn && !btn.contains(targetNode(e))) {
-      dropdown.classList.add('hidden');
-    }
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      dropdown.classList.add('hidden');
-    }
   });
 }
 
@@ -136,19 +106,16 @@ function initNotifications() {
   if (!container || container.dataset.bound === 'true') return;
   container.dataset.bound = 'true';
 
-  const btn = document.getElementById('notifications-btn');
-  const dropdown = document.getElementById('notifications-dropdown');
+  setupMenu('notifications-btn', 'notifications-dropdown');
   const list = document.getElementById('notifications-list');
   const badge = document.getElementById('notifications-badge');
-  if (!btn || !dropdown || !list || !badge) return;
+  if (!list || !badge) return;
 
-  setupNotifications(container, btn, dropdown, list, badge);
+  setupNotifications(container, list, badge);
 }
 
 function setupNotifications(
   container: HTMLElement,
-  btn: HTMLElement,
-  dropdown: HTMLElement,
   list: HTMLElement,
   badge: HTMLElement,
 ) {
@@ -157,19 +124,6 @@ function setupNotifications(
   const baseCount = Number(badge.dataset.baseCount || 0); // z.B. Premium-Hinweis
   const CACHE_KEY = `nexus-health:${guildId}:${lang}`;
   let openHidden = false;   // „Ausgeblendet“ bleibt nach dem Neuzeichnen aufgeklappt
-
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    dropdown.classList.toggle('hidden');
-  });
-  document.addEventListener('click', (e) => {
-    if (!dropdown.contains(targetNode(e)) && !btn.contains(targetNode(e))) {
-      dropdown.classList.add('hidden');
-    }
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') dropdown.classList.add('hidden');
-  });
 
   function setBadge(n: number) {
     if (n > 0) {
@@ -203,7 +157,7 @@ function setupNotifications(
 
   function issueRow(issue: HealthIssue, { dimmed, actionText, actionTitle, action }: RowOptions) {
     const row = document.createElement('div');
-    row.className = 'flex items-start gap-2.5 px-4 py-2 ' + (dimmed ? 'text-slate-500' : 'text-slate-300');
+    row.className = 'flex items-start gap-2.5 px-4 py-2 ' + (dimmed ? 'text-slate-400' : 'text-slate-300');
     row.dataset.issueKey = issue.key;
     const icon = document.createElement('span');
     icon.className = 'flex-shrink-0' + (dimmed ? ' opacity-60' : '');
@@ -213,7 +167,7 @@ function setupNotifications(
     renderText(text, issue.text);
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'flex-shrink-0 text-[11px] text-slate-500 hover:text-slate-200 underline-offset-2 hover:underline';
+    button.className = 'flex-shrink-0 text-[11px] text-slate-400 hover:text-slate-200 underline-offset-2 hover:underline';
     button.textContent = actionText ?? '';
     if (actionTitle) button.title = actionTitle;
     button.addEventListener('click', () => changeIssue(action, issue.key, button));
@@ -247,7 +201,7 @@ function setupNotifications(
       if (openHidden) details.open = true;
       details.addEventListener('toggle', () => { openHidden = details.open; });
       const summary = document.createElement('summary');
-      summary.className = 'px-4 py-2 text-xs text-slate-500 cursor-pointer hover:text-slate-300 select-none';
+      summary.className = 'px-4 py-2 text-xs text-slate-400 cursor-pointer hover:text-slate-300 select-none';
       summary.textContent = (container.dataset.textHidden ?? '').replace('{count}', String(hidden.length));
       details.appendChild(summary);
       for (const issue of hidden) {
@@ -286,7 +240,7 @@ function setupNotifications(
       render(issues);
     } catch {
       button.disabled = false;
-      alert(container.dataset.textActionError);
+      toastError(container.dataset.textActionError ?? '');
     }
   }
 
@@ -324,8 +278,8 @@ function setupNotifications(
 
 // Gebündeltes Skript: läuft einmal; astro:page-load kommt beim ersten Laden und nach jedem Seitenwechsel
 document.addEventListener('astro:page-load', () => {
-  initUserDropdown();
+  setupMenu('user-menu-btn', 'user-dropdown');
+  setupMenu('server-switcher-btn', 'server-switcher-dropdown');
   initLangSwitcher();
-  initServerSwitcher();
   initNotifications();
 });

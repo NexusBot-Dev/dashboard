@@ -39,7 +39,19 @@
   }
 
   html {
+    /* Höhe der klebenden Leisten (TopHeader.astro, Sidebar.astro, Speichern-Leiste der Einstellungen): Springt der
+       Browser zu einem Feld (Tab-Taste, Links mit #), landet es darunter statt dahinter */
+    --sticky-top: 4rem;
+    scroll-padding-top: calc(var(--sticky-top) + 1rem);
     scroll-behavior: smooth;
+  }
+  @media (width < 48rem) {
+    html:has(#sidebar) {
+      --sticky-top: 7.5rem; /* auf dem Handy zwei Leisten: 56 px + 64 px */
+    }
+  }
+  html:has(#save-bar:not(.hidden)) {
+    scroll-padding-top: calc(var(--sticky-top) + 5.5rem);
   }
 
   body {

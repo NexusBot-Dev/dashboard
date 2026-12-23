@@ -1,6 +1,7 @@
 // Liste mit Chips + Auswahl zum Hinzufügen (z. B. Rollen ohne XP, Auto-Rollen).
 // Jede Änderung schickt sofort die ganze Liste an den Bot; angezeigt wird, was er zurückgibt.
 import { byId, type DashboardApi } from './dashboard-api';
+import { toastError } from './toast';
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -102,7 +103,7 @@ export function setupChipPicker(api: DashboardApi, opts: PickerOptions) {
       const result = await api.callModuleAction<Record<string, string[]>>(opts.module, opts.action, { ...opts.payload, [opts.payloadKey]: nextIds });
       ids = result[opts.resultKey];
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       busy = false;
       renderChips();

@@ -217,7 +217,7 @@ const i18n = {
     <!-- Zeitplan-Form -->
     <div id="schedule-form" class="hidden mt-4 pt-4 border-t border-slate-800">
       <p class="text-sm font-semibold text-white mb-1">{t('embeds.schedule_embed_title')}</p>
-      <p class="text-xs text-slate-400 mb-3">{t('embeds.timezone_label', { tz: settings.timezone })}</p>
+      <p class="text-xs text-slate-400 mb-3">{t('embeds.timezone_label', { tz: settings.timezone })} · <a href={`/server/${guildId}/settings/#setting-timezone`} class="font-medium text-primary-400 hover:underline">{t('common.change_timezone')}</a></p>
 
       {premiumActive ? (
         <div class="flex items-end gap-3 flex-wrap">

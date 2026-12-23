@@ -78,7 +78,7 @@ const muted = 'text-xs text-slate-400';
           <ul class="mt-2 space-y-1 text-xs" data-admin-value="twitch-statuses">
             {Object.entries(twitch.statuses ?? {}).map(([status, count]) => (
               <li class:list={[status === 'enabled' ? 'text-slate-400' : 'text-amber-400']}>
-                {readable('twitch_statuses', status) && <span>{readable('twitch_statuses', status)} </span>}<code class="text-slate-500">({status})</code>: {number(count)}
+                {readable('twitch_statuses', status) && <span>{readable('twitch_statuses', status)} </span>}<code class="text-slate-400">({status})</code>: {number(count)}
               </li>
             ))}
           </ul>
@@ -98,7 +98,7 @@ const muted = 'text-xs text-slate-400';
                 const p = percent(count, limit);
                 return (
                   <li class="text-sm text-slate-200">
-                    {readable('kick_events', event) && <span>{readable('kick_events', event)} </span>}<code class="text-xs text-slate-500">({event})</code>: {number(count)} · {percentText(count, limit)}
+                    {readable('kick_events', event) && <span>{readable('kick_events', event)} </span>}<code class="text-xs text-slate-400">({event})</code>: {number(count)} · {percentText(count, limit)}
                     <div class="h-2 rounded bg-slate-800 mt-1"><div class:list={['h-2 rounded', barColor(p)]} style={`width: ${barWidth(count, limit)}%`}></div></div>
                   </li>
                 );

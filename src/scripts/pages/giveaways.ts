@@ -6,11 +6,13 @@ import { watchForm } from '../unsaved-changes';
 import { renderDiscordMarkdown } from '../../lib/discordMarkdown';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupScrollFade } from '../scroll-fade';
+import { reloadWithToast, toastError } from '../toast';
 
 interface GiveawaysConfig {
   guildId: string;
   i18n: ApiMessages & {
     confirmCancel: string;
+    started: string;
   };
 }
 
@@ -26,7 +28,7 @@ function setupDescriptionPreview() {
   });
 }
 
-function setupCreateForm(root: HTMLElement, api: DashboardApi) {
+function setupCreateForm(root: HTMLElement, api: DashboardApi, i18n: GiveawaysConfig['i18n']) {
   const form = root.querySelector<HTMLFormElement>('[data-giveaway-form]');
   const errorEl = form?.querySelector<HTMLElement>('[data-form-error]');
   const submitBtn = form?.querySelector<HTMLButtonElement>('[type="submit"]');
@@ -50,7 +52,7 @@ function setupCreateForm(root: HTMLElement, api: DashboardApi) {
         winners_count: fd.get('winners_count'),
       });
       markSaved();
-      window.location.reload();
+      reloadWithToast('success', i18n.started);
     } catch (err) {
       errorEl.textContent = errorMessage(err);
       errorEl.classList.remove('hidden');
@@ -69,7 +71,7 @@ function setupCancelButtons(root: HTMLElement, api: DashboardApi, i18n: Giveaway
       await api.callModuleAction('giveaways', 'cancel', { id: Number(btn.dataset.cancelGiveaway) });
       window.location.reload();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
       btn.disabled = false;
     }
   });
@@ -87,7 +89,7 @@ function setupGiveawaysPage() {
 
   setupMarkdownToolbars();
   setupDescriptionPreview();
-  setupCreateForm(root, api);
+  setupCreateForm(root, api, i18n);
   setupCancelButtons(root, api, i18n);
   root.querySelectorAll<HTMLElement>('[data-list]').forEach(setupScrollFade);
 }

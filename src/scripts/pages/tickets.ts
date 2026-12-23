@@ -7,6 +7,7 @@ import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupTabs } from '../tabs';
 import { setupCategoryForms, setupFormEditor, type FormLimits, type FormsI18n } from '../ticket-forms';
 import { setupTicketPanels, type PanelInfo, type PanelsI18n } from '../ticket-panels';
+import { reloadWithToast, toastError, toastSaved } from '../toast';
 
 interface TicketsConfig {
   guildId: string;
@@ -82,7 +83,7 @@ function setupCategories(api: DashboardApi, i18n: I18n) {
         await api.callModuleAction('tickets', 'delete-category', { category_id: Number(row.dataset.categoryRow) });
         location.reload();
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
         btn.disabled = false;
       }
     });
@@ -90,7 +91,7 @@ function setupCategories(api: DashboardApi, i18n: I18n) {
 
   confirmBtn.addEventListener('click', async () => {
     const name = nameInput.value.trim();
-    if (!name) { alert(i18n.alertNameRequired); return; }
+    if (!name) { toastError(i18n.alertNameRequired); return; }
     const roleIds = roleCheckboxes().filter((cb) => cb.checked).map((cb) => cb.value);
 
     confirmBtn.disabled = true;
@@ -105,9 +106,9 @@ function setupCategories(api: DashboardApi, i18n: I18n) {
         await api.callModuleAction('tickets', 'create-category', body);
       }
       markFormSaved();
-      location.reload();
+      reloadWithToast('saved');
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
       confirmBtn.disabled = false;
     }
   });
@@ -143,8 +144,9 @@ function setupTimeouts(api: DashboardApi, i18n: I18n) {
       );
       closure.dataset.initial = String(result.closure_timeout_hours);
       deletion.dataset.initial = String(result.deletion_delay_hours);
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       saveBtn.textContent = i18n.save;
       refresh();
@@ -168,8 +170,9 @@ function setupLogChannel(api: DashboardApi, i18n: I18n) {
     try {
       await api.saveSettings({ ticket_log_channel_id: select.value }); // '' = kein eigener Channel
       select.dataset.initial = select.value;
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       saveBtn.textContent = i18n.save;
       saveBtn.disabled = select.value === select.dataset.initial;

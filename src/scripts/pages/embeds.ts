@@ -8,6 +8,7 @@ import { byId, createDashboardApi, readPageConfig, type ApiMessages, type Dashbo
 import { watchForm } from '../unsaved-changes';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupScrollFade } from '../scroll-fade';
+import { clearProblems, reloadWithToast, toastError, toastSaved, toastSuccess, toastWarning } from '../toast';
 
 interface EmbedsConfig {
   guildId: string;
@@ -140,14 +141,14 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
   confirmBtn.addEventListener('click', async () => {
     const name = nameInput.value.trim();
     const description = descInput.value.trim();
-    if (!name || !description) { alert(i18n.alertNameContentRequired); return; }
+    if (!name || !description) { toastError(i18n.alertNameContentRequired); return; }
 
     const channelId = channelSelect.value;
     const title = titleInput.value.trim();
     const channelName = channelSelect.selectedOptions[0]?.textContent?.replace('#', '') ?? '';
 
     // Auch beim Bearbeiten: ohne Channel behielte der Bot still den alten, die Zeile zeigte aber „kein Channel“
-    if (!channelId) { alert(i18n.alertChannelRequired); return; }
+    if (!channelId) { toastError(i18n.alertChannelRequired); return; }
 
     confirmBtn.disabled = true;
     try {
@@ -158,10 +159,11 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
         applySearch();
         // Gespeichert ist es — aber bereits gepostete Nachrichten zeigen in Discord sonst still den alten Stand
         if (result?.posts_failed) {
-          alert(result.posts_failed === 1
+          clearProblems();
+          toastWarning(result.posts_failed === 1
             ? i18n.alertPostsFailedOne
             : i18n.alertPostsFailedTemplate.replace('{count}', String(result.posts_failed)));
-        }
+        } else toastSaved();
       } else {
         const result = await api.callModuleAction<{ id: number }>('embeds', 'add', { name, title, description, channel_id: channelId });
         const row = (rowTemplate.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
@@ -174,10 +176,11 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
         fillRow(row, { name, title, description, channelId, channelName });
         list.appendChild(row);
         refreshState();
+        toastSaved();
       }
       closeForm();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmBtn.disabled = false;
     }
@@ -197,16 +200,16 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
   confirmScheduleBtn?.addEventListener('click', async () => {
     const date = scheduleDateInput!.value;
     const time = scheduleTimeInput!.value;
-    if (!date || !time) { alert(i18n.alertDateTimeRequired); return; }
+    if (!date || !time) { toastError(i18n.alertDateTimeRequired); return; }
 
     confirmScheduleBtn.disabled = true;
     try {
       // Der Bot rechnet Datum/Uhrzeit in der Zeitzone des Servers um
       await api.callModuleAction('embeds', 'schedule', { embed_id: schedulingId, scheduled_at: `${date}T${time}` });
       markScheduleSaved();
-      location.reload(); // einfachste zuverlässige Art, die neue Badge korrekt anzuzeigen
+      reloadWithToast('saved'); // einfachste zuverlässige Art, die neue Badge korrekt anzuzeigen
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmScheduleBtn.disabled = false;
     }
@@ -230,9 +233,9 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
       if (!confirm(i18n.confirmPostNow)) return;
       try {
         await api.callModuleAction('embeds', 'post-now', { embed_id: id });
-        alert(i18n.alertPosted);
+        toastSuccess(i18n.alertPosted);
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       }
     } else if (target.closest('[data-remove-embed]')) {
       if (!confirm(i18n.confirmDeleteEmbed)) return;
@@ -242,14 +245,14 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
         row.remove();
         refreshState();
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       }
     } else if (target.closest('[data-unschedule]')) {
       try {
         await api.callModuleAction('embeds', 'unschedule', { embed_id: id });
         location.reload();
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       }
     }
   });

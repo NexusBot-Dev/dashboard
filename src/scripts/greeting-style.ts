@@ -4,6 +4,7 @@ import type { DashboardApi } from './dashboard-api';
 import { isSwitchOn, setSwitch } from './switch';
 import { watchUnsaved } from './unsaved-changes';
 import { imageHost, isKnownImageHost, isUserTrustedHost, trustHost, untrustHost } from '../lib/imageHosts';
+import { toastError, toastSaved } from './toast';
 
 type Kind = 'welcome' | 'boost' | 'goodbye';
 interface StyleValue {
@@ -238,8 +239,9 @@ function setupStyle(root: HTMLElement, api: DashboardApi) {
       };
       titleInput.value = saved.title ?? '';
       imageInput.value = saved.image_url ?? '';
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       saveBtn.textContent = i18n.save;
       refresh();

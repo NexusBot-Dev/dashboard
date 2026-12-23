@@ -5,6 +5,7 @@ import { byId, createDashboardApi, readPageConfig, type ApiMessages, type Dashbo
 import { watchForm, watchUnsaved } from '../unsaved-changes';
 import { isSwitchOn, setSwitch } from '../switch';
 import { setupChipPicker, type PickerOptions } from '../chip-picker';
+import { toastError, toastSaved } from '../toast';
 
 interface ExcludeTarget {
   id: string;
@@ -66,9 +67,9 @@ function setupXpSettings(api: DashboardApi, i18n: I18n) {
     // Number statt parseInt: aus „12.5“ würde sonst still 12
     const xpMin = Number(minInput.value);
     const xpMax = Number(maxInput.value);
-    if (!Number.isInteger(xpMin) || !Number.isInteger(xpMax)) { alert(i18n.alertInvalidXp); return; }
-    if (xpMin < 1 || xpMin > 1000 || xpMax < 1 || xpMax > 1000) { alert(i18n.alertInvalidXp); return; }
-    if (xpMin > xpMax) { alert(i18n.alertMinGtMax); return; }
+    if (!Number.isInteger(xpMin) || !Number.isInteger(xpMax)) { toastError(i18n.alertInvalidXp); return; }
+    if (xpMin < 1 || xpMin > 1000 || xpMax < 1 || xpMax > 1000) { toastError(i18n.alertInvalidXp); return; }
+    if (xpMin > xpMax) { toastError(i18n.alertMinGtMax); return; }
 
     saveBtn.disabled = true;
     saveBtn.textContent = i18n.saving;
@@ -76,8 +77,9 @@ function setupXpSettings(api: DashboardApi, i18n: I18n) {
       await api.callModuleAction('leveling', 'set-xp-settings', { xp_min: xpMin, xp_max: xpMax });
       minInput.dataset.initial = minInput.value;
       maxInput.dataset.initial = maxInput.value;
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       saveBtn.textContent = i18n.save;
       refresh();
@@ -105,8 +107,8 @@ function setupVoiceXp(api: DashboardApi, i18n: I18n) {
     const xpMin = Number(minInput.value);
     const xpMax = Number(maxInput.value);
     const limit = Number(maxInput.max);
-    if (![xpMin, xpMax].every((v) => Number.isInteger(v) && v >= 1 && v <= limit)) { alert(i18n.alertInvalidVoiceXp); return; }
-    if (xpMin > xpMax) { alert(i18n.alertMinGtMax); return; }
+    if (![xpMin, xpMax].every((v) => Number.isInteger(v) && v >= 1 && v <= limit)) { toastError(i18n.alertInvalidVoiceXp); return; }
+    if (xpMin > xpMax) { toastError(i18n.alertMinGtMax); return; }
 
     saveBtn.disabled = true;
     saveBtn.textContent = i18n.saving;
@@ -116,8 +118,9 @@ function setupVoiceXp(api: DashboardApi, i18n: I18n) {
       toggle.dataset.initial = String(enabled);
       minInput.dataset.initial = minInput.value;
       maxInput.dataset.initial = maxInput.value;
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       saveBtn.textContent = i18n.save;
       refresh();
@@ -142,8 +145,9 @@ function setupLevelUpChannel(api: DashboardApi, i18n: I18n) {
     try {
       await api.callModuleAction('leveling', 'set-levelup-channel', { channel_id: select.value || null });
       select.dataset.initial = select.value;
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       saveBtn.textContent = i18n.save;
       refresh();
@@ -237,8 +241,8 @@ function setupLevelRoles(api: DashboardApi, i18n: I18n) {
 
   confirmBtn.addEventListener('click', async () => {
     const level = Number(levelInput.value);
-    if (!Number.isInteger(level) || level < 1 || level > 1000) { alert(i18n.alertInvalidLevel); return; }
-    if (!roleSelect.value) { alert(i18n.alertNoRole); return; }
+    if (!Number.isInteger(level) || level < 1 || level > 1000) { toastError(i18n.alertInvalidLevel); return; }
+    if (!roleSelect.value) { toastError(i18n.alertNoRole); return; }
 
     confirmBtn.disabled = true;
     try {
@@ -256,8 +260,9 @@ function setupLevelRoles(api: DashboardApi, i18n: I18n) {
 
       refreshEmptyNote();
       closeForm();
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmBtn.disabled = false;
     }
@@ -281,7 +286,7 @@ function setupLevelRoles(api: DashboardApi, i18n: I18n) {
         row.remove();
         refreshEmptyNote();
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       }
     }
   });

@@ -10,6 +10,7 @@ import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupMessageEditors } from '../message-editor';
 import { isSwitchOn, setSwitch } from '../switch';
 import { setupTabs } from '../tabs';
+import { toastError, toastSaved } from '../toast';
 
 interface WelcomeConfig {
   guildId: string;
@@ -47,12 +48,29 @@ function setupGoodbye(api: DashboardApi, i18n: I18n) {
       await api.saveSettings({ goodbye_enabled: isSwitchOn(toggle), goodbye_channel_id: channelSelect.value });
       toggle.dataset.initial = String(isSwitchOn(toggle));
       channelSelect.dataset.initial = channelSelect.value;
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       saveBtn.textContent = i18n.save;
       refresh();
     }
+  });
+}
+
+// ─── Hinweis „Es fehlt noch ein Channel“ (src/components/NoChannelNote.astro) ────
+/** Nachziehen, wenn ein Modul umgeschaltet oder ein Channel gespeichert wurde — gleiche Regeln wie beim Rendern der Seite */
+function refreshNoChannelNotes() {
+  const saved = (id: string) => byId<HTMLSelectElement>(id)?.dataset.initial ?? '';
+  const channelIds = new Set(Array.from(byId<HTMLSelectElement>('welcome-channel-select')?.options ?? [], (o) => o.value).filter(Boolean));
+  const channels: Record<string, string> = {
+    welcome: saved('welcome-channel-select'),
+    boosts: saved('boost-channel-select') || saved('welcome-channel-select'),
+  };
+  document.querySelectorAll<HTMLElement>('[data-no-channel-note]').forEach((note) => {
+    const module = note.dataset.noChannelNote!;
+    const toggle = document.querySelector(`[data-module-switch="${module}"]`);
+    note.classList.toggle('hidden', !toggle || !isSwitchOn(toggle) || channelIds.has(channels[module]));
   });
 }
 
@@ -92,7 +110,11 @@ function setupWelcomePage() {
   setupMarkdownToolbars();
   setupMessageEditors(api);
   setupGreetingStyles(api);
-  setupChannelSettings(api, i18n);
+  setupChannelSettings(api, i18n, refreshNoChannelNotes);
+  root.querySelectorAll('[data-module-toggle-root]').forEach((toggle) => {
+    toggle.addEventListener('module-on', refreshNoChannelNotes);
+    toggle.addEventListener('module-off', refreshNoChannelNotes);
+  });
   setupGoodbye(api, i18n);
   setupAutoRoles(api, config);
 }

@@ -9,6 +9,7 @@ import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { refreshCharCounters, setupCharCounters } from '../char-counter';
 import { renderDiscordMarkdown } from '../../lib/discordMarkdown';
 import { partnerLink, ruleSummary, type EscalationStep, type RuleData, type RuleKind, type RuleTexts } from '../../lib/automodRules';
+import { toastError, toastSaved, toastSuccess, toastWarning } from '../toast';
 
 interface AutomodConfig {
   guildId: string;
@@ -53,7 +54,7 @@ function setupSwitches(root: HTMLElement, api: DashboardApi, canDisable?: boolea
           return;
         }
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       } finally {
         // Namensfilter ohne Community-Server: ausschalten geht, wieder einschalten lehnt Discord ab
         const card = btn.closest<HTMLElement>('[data-rule-card]');
@@ -73,7 +74,7 @@ function setupSwitches(root: HTMLElement, api: DashboardApi, canDisable?: boolea
       enabled = result.shield_enabled;
       setSwitch(shieldToggle, enabled);
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       // Wer nicht Owner ist, kann das eingeschaltete Shield nicht wieder ausschalten (der Bot lehnt ab)
       const locked = enabled && canDisable === false;
@@ -153,8 +154,9 @@ function setupEscalation(api: DashboardApi) {
       const result = await api.callModuleAction<EscalationResult>('automod', 'escalation', { steps: rows().map(readStep) });
       saved = JSON.stringify(result.steps);
       setSwitch(toggle, result.enabled);
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       refresh();
     }
@@ -166,7 +168,7 @@ function setupEscalation(api: DashboardApi) {
       const result = await api.callModuleAction<EscalationResult>('automod', 'escalation', { enabled: !isSwitchOn(toggle) });
       setSwitch(toggle, result.enabled);
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       toggle.disabled = false;
     }
@@ -205,7 +207,7 @@ function setupShieldWhitelist(api: DashboardApi) {
           bot_id: sw.dataset.shieldBot, whitelisted: !isSwitchOn(sw),
         }));
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       } finally {
         sw.disabled = false;
       }
@@ -242,8 +244,9 @@ function setupShieldWhitelist(api: DashboardApi) {
       const saved = new Set(result.roles);
       boxes.forEach((box) => (box.defaultChecked = box.checked = saved.has(box.value)));
       showWhitelist(result);
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       saveRoles.disabled = !changed();
     }
@@ -292,8 +295,9 @@ function setupKeywords(root: HTMLElement, api: DashboardApi, i18n: I18n) {
       // Gab es noch keine Keyword-Regel, legt der Bot sie aktiv an
       if (typeof result?.enabled === 'boolean' && keywordsSwitch) setSwitch(keywordsSwitch, result.enabled);
       form.classList.add('hidden');
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmBtn.disabled = false;
     }
@@ -331,7 +335,7 @@ async function withBusyButton(btn: HTMLButtonElement, i18n: I18n, work: () => Pr
   try {
     await work();
   } catch (err) {
-    alert(errorMessage(err));
+    toastError(errorMessage(err));
   } finally {
     btn.textContent = i18n.save;
   }
@@ -408,7 +412,7 @@ function setupHoneypot(api: DashboardApi, i18n: I18n) {
     const title = newTitleInput.value.trim();
     const warnText = warnTextInput.value.trim();
     if (!name || !warnText) {
-      alert(i18n.alertHoneypotRequired);
+      toastError(i18n.alertHoneypotRequired);
       return;
     }
 
@@ -423,8 +427,9 @@ function setupHoneypot(api: DashboardApi, i18n: I18n) {
       updateTextPreview();
       showActive(true);
       form.classList.add('hidden');
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmBtn.disabled = false;
     }
@@ -432,7 +437,7 @@ function setupHoneypot(api: DashboardApi, i18n: I18n) {
 
   saveTextBtn.addEventListener('click', () => withBusyButton(saveTextBtn, i18n, async () => {
     if (!textInput.value.trim()) {
-      alert(i18n.alertWarnTextRequired);
+      toastError(i18n.alertWarnTextRequired);
       return;
     }
     const result = await api.callModuleAction<{ title: string; text: string; status: string }>(
@@ -440,8 +445,9 @@ function setupHoneypot(api: DashboardApi, i18n: I18n) {
     );
     texts.commit(new Map<Field, string>([[titleInput, result.title], [textInput, result.text]]));
     updateTextPreview();
-    if (result.status === 'reposted') alert(i18n.alertTextReposted);
-    else if (result.status === 'saved_only') alert(i18n.alertTextSavedOnly);
+    if (result.status === 'reposted') toastSuccess(i18n.alertTextReposted);
+    else if (result.status === 'saved_only') toastWarning(i18n.alertTextSavedOnly);
+    else toastSaved();
   }).finally(texts.refresh));
 
   savePunishBtn.addEventListener('click', () => withBusyButton(savePunishBtn, i18n, async () => {
@@ -457,6 +463,7 @@ function setupHoneypot(api: DashboardApi, i18n: I18n) {
     punishment.commit(new Map<Field, string>([
       [punishMembers, result.members], [punishBots, result.bots], [daysSelect, String(result.days)],
     ]));
+    toastSaved();
   }).finally(punishment.refresh));
 
   deleteBtn.addEventListener('click', async () => {
@@ -466,7 +473,7 @@ function setupHoneypot(api: DashboardApi, i18n: I18n) {
       await api.callModuleAction('automod', 'delete-honeypot');
       showActive(false);
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       deleteBtn.disabled = false;
     }
@@ -534,7 +541,7 @@ function setupRuleCards(root: HTMLElement, api: DashboardApi, config: AutomodCon
         await api.callModuleAction('automod', 'adopt-rule', { rule_key: btn.dataset.automodAdopt });
         window.location.reload();   // ab jetzt eine Nexus-Regel mit Schalter und Einstellungen
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
         btn.disabled = false;
       }
     });
@@ -575,6 +582,7 @@ function setupRuleCards(root: HTMLElement, api: DashboardApi, config: AutomodCon
         if (usage && typeof result.allow_list_count === 'number') {
           usage.textContent = fill(i18n.allowListUsageTemplate, { count: result.allow_list_count, max: usage.dataset.max ?? '' });
         }
+        toastSaved();
       }).finally(refresh));
     });
   });

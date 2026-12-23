@@ -3,6 +3,7 @@
 // Im Bot bleiben es getrennte Module (welcome, auto_roles, boosts) mit eigenen Schaltern.
 import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import ModuleToggle from '../../../../components/ModuleToggle.astro';
+import NoChannelNote from '../../../../components/NoChannelNote.astro';
 import { getModuleStates } from '../../../../lib/modules';
 import Badge from '../../../../components/Badge.astro';
 import Tabs from '../../../../components/Tabs.astro';
@@ -96,6 +97,13 @@ const premiumActive = Boolean(premium);
 const welcomeChannelName = channels.find((ch) => ch.id === settings.welcome_channel_id)?.name ?? null;
 const goodbyeEnabled = Boolean(settings.goodbye_enabled);
 
+// Modul an, aber ohne Channel (oder der gespeicherte ist gelöscht): Nexus schweigt — das auf der Seite sagen.
+// Ist der Bot offline, fehlt die Channel-Liste; dann lässt sich das nicht beurteilen.
+const channelExists = (id: string | null) => channels.some((ch) => ch.id === id);
+const welcomeSilent = botOnline && Boolean(moduleStates?.welcome) && !channelExists(settings.welcome_channel_id);
+// Ohne eigenen Boost-Channel nimmt der Bot den Welcome-Channel; ein gelöschter Boost-Channel zählt als eigener
+const boostsSilent = botOnline && Boolean(moduleStates?.boosts) && !channelExists(settings.boost_channel_id || settings.welcome_channel_id);
+
 // Beispielwerte für die Vorschau — Server und Skript nutzen dieselben, damit beide gleich aussehen
 const session = Astro.locals.session;
 const displayName = session?.globalName || session?.username || 'User';
@@ -180,6 +188,7 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
     <!-- ═══ Welcome ═══ -->
     <div role="tabpanel" id="tab-panel-welcome" aria-labelledby="tab-welcome" data-tab-panel="welcome">
       <ModuleToggle guildId={guildId!} moduleKey="welcome" name={t('welcome.title')} enabled={moduleStates?.welcome ?? false} disabled={!botOnline}>{t('welcome.subtitle')}</ModuleToggle>
+      <NoChannelNote module="welcome" text={t('welcome.no_channel_desc')} visible={welcomeSilent} />
 
       <section class="rounded-xl glass-panel p-6 mb-6">
         <div class="flex flex-col sm:flex-row sm:items-end gap-3" data-channel-setting="welcome_channel_id">
@@ -283,6 +292,7 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
     <!-- ═══ Boosts ═══ -->
     <div role="tabpanel" id="tab-panel-boosts" aria-labelledby="tab-boosts" data-tab-panel="boosts" class="hidden">
       <ModuleToggle guildId={guildId!} moduleKey="boosts" name={t('boost.title')} enabled={moduleStates?.boosts ?? false} disabled={!botOnline}>{t('boost.subtitle')}</ModuleToggle>
+      <NoChannelNote module="boosts" text={t('boost.no_channel_desc')} visible={boostsSilent} />
 
       <section class="rounded-xl glass-panel p-6 mb-6">
         <div class="flex items-center justify-between">

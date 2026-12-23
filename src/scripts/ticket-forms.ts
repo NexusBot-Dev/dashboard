@@ -5,6 +5,7 @@
 import { renderDiscordMarkdown } from '../lib/discordMarkdown';
 import { byId, type DashboardApi } from './dashboard-api';
 import { watchForm } from './unsaved-changes';
+import { reloadWithToast, toastError, toastSaved } from './toast';
 
 export interface FormsI18n {
   editorAddTitle: string;
@@ -174,7 +175,7 @@ function renderPreview(target: HTMLElement, form: FormData, i18n: FormsI18n) {
     block.append(label);
     if (field.description?.trim()) block.append(el('p', 'text-xs text-slate-400 mb-1.5 break-words', field.description.trim()));
 
-    const box = 'rounded bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-500';
+    const box = 'rounded bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-400';
     const options = (field.options ?? []).map((o) => o.label.trim() || '…');
     if (TEXT_TYPES.includes(field.type)) {
       block.append(el('div', `${box} ${field.type === 'paragraph' ? 'min-h-16' : ''} break-words`, field.placeholder?.trim() || ''));
@@ -199,7 +200,7 @@ function renderPreview(target: HTMLElement, form: FormData, i18n: FormsI18n) {
       block.append(el('div', 'rounded border border-dashed border-slate-600 px-3 py-3 text-center text-sm text-slate-400', i18n.previewUpload));
       if (field.file_types?.length) {
         const types = field.file_types.map((type) => i18n.fileGroups[type] ?? type).join(', ');
-        block.append(el('p', 'text-xs text-slate-500 mt-1 break-words', fill(i18n.previewAllowedTemplate, { types })));
+        block.append(el('p', 'text-xs text-slate-400 mt-1 break-words', fill(i18n.previewAllowedTemplate, { types })));
       }
     }
     target.append(block);
@@ -335,7 +336,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
     }, i18n.fileExtensionsPlaceholder);
     extInput.dataset.fileExtensions = String(index);
     wrap.append(labelled(i18n.fileExtensionsLabel, extInput));
-    wrap.append(el('p', 'text-xs text-slate-500', fill(i18n.fileTypesHintTemplate, { max: limits.file_types ?? 10 })));
+    wrap.append(el('p', 'text-xs text-slate-400', fill(i18n.fileTypesHintTemplate, { max: limits.file_types ?? 10 })));
     return wrap;
   }
 
@@ -472,7 +473,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
       try {
         open(await api.callModuleAction<FormData>('tickets', 'get-form', { form_id: Number(btn.dataset.editForm) }));
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       } finally {
         btn.disabled = false;
       }
@@ -487,23 +488,23 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
         await api.callModuleAction('tickets', 'delete-form', { form_id: Number(btn.dataset.removeForm) });
         location.reload();
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
         btn.disabled = false;
       }
     });
   });
 
   saveBtn.addEventListener('click', async () => {
-    if (!form.name.trim() || !form.title.trim()) { alert(i18n.alertNameTitleRequired); return; }
+    if (!form.name.trim() || !form.title.trim()) { toastError(i18n.alertNameTitleRequired); return; }
     const body: Record<string, unknown> = { name: form.name.trim(), title: form.title.trim(), fields: form.fields.map(toPayload) };
     if (form.id !== undefined) body.form_id = form.id;
     saveBtn.disabled = true;
     try {
       await api.callModuleAction('tickets', 'save-form', body);
       markSaved();
-      location.reload();
+      reloadWithToast('saved');
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
       saveBtn.disabled = false;
     }
   });
@@ -522,8 +523,9 @@ export function setupCategoryForms(api: DashboardApi) {
           form_id: select.value ? Number(select.value) : null,
         });
         select.dataset.initial = select.value;
+        toastSaved();   // Auswahl speichert sofort, ohne Knopf
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
         select.value = select.dataset.initial ?? '';
       } finally {
         select.disabled = false;

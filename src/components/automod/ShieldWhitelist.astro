@@ -71,7 +71,7 @@ const hintClass = 'text-xs text-amber-400';
                   <span class="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-500/15 text-[11px] font-medium text-amber-400 align-middle">{t('automod.shield_bot_mod_badge')}</span>
                 )}
               </p>
-              <p class="text-xs text-slate-500 font-mono truncate">{bot.id}</p>
+              <p class="text-xs text-slate-400 font-mono truncate">{bot.id}</p>
             </div>
             <Switch checked={bot.whitelisted} data-shield-bot={bot.id} disabled={!canBots}
               aria-label={t('automod.shield_bot_switch', { name: bot.name ?? bot.id })} />

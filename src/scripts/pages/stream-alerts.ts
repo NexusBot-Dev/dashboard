@@ -15,6 +15,7 @@ import { setupEmojiPickers } from '../emoji-picker';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { isSwitchOn, setSwitch } from '../switch';
 import { setupTabs } from '../tabs';
+import { toastError, toastSaved, toastWarning } from '../toast';
 
 interface StreamAlertsConfig {
   guildId: string;
@@ -156,7 +157,7 @@ function refreshPingNotes(root: HTMLElement, i18n: I18n) {
 /** Nachricht zu lang? Dann Hinweis und false. Der Bot nimmt höchstens MESSAGE_MAX_LENGTH Zeichen. */
 function messagesFit(i18n: I18n, ...messages: (string | null | undefined)[]) {
   if (messages.every((m) => (m ?? '').length <= MESSAGE_MAX_LENGTH)) return true;
-  alert(i18n.messageTooLong.replace('{max}', String(MESSAGE_MAX_LENGTH)));
+  toastError(i18n.messageTooLong.replace('{max}', String(MESSAGE_MAX_LENGTH)));
   return false;
 }
 
@@ -182,8 +183,9 @@ function setupPingRoles(root: HTMLElement, api: DashboardApi, i18n: I18n) {
         await api.callModuleAction('stream_alerts', 'set-ping-role', { platform: s.dataset.pingRole, role_id: s.value || null });
         s.dataset.initial = s.value;
       }
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       saveBtn.textContent = i18n.save;
       saveBtn.disabled = !isDirty();
@@ -334,7 +336,7 @@ function setupSchedule(api: DashboardApi, config: StreamAlertsConfig) {
       });
       renderSchedule(overview, config);
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
       toggle.disabled = false;
     }
   });
@@ -350,8 +352,9 @@ function setupSchedule(api: DashboardApi, config: StreamAlertsConfig) {
         monitored_channel_id: row.dataset.scheduleRow, source: image.value,
       });
       renderSchedule(overview, config);
+      toastSaved();   // Auswahl speichert sofort, ohne Knopf
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
       image.value = image.dataset.initial ?? image.value;   // zurück auf die gespeicherte Quelle
       image.disabled = false;
     }
@@ -529,11 +532,11 @@ function setupScheduleCustom(api: DashboardApi, config: StreamAlertsConfig) {
     fileInput.value = '';   // dieselbe Datei noch einmal wählbar
     if (!file || !entry) return;
     if (!SOURCE_TYPES.includes(file.type)) {
-      alert(texts.errFileType);
+      toastError(texts.errFileType);
       return;
     }
     if (file.size > MAX_SOURCE_FILE_MB * 1024 * 1024) {
-      alert(texts.errFileSize.replace('{mb}', String(MAX_SOURCE_FILE_MB)));
+      toastError(texts.errFileSize.replace('{mb}', String(MAX_SOURCE_FILE_MB)));
       return;
     }
     const token = opened;
@@ -541,7 +544,7 @@ function setupScheduleCustom(api: DashboardApi, config: StreamAlertsConfig) {
     try {
       bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });   // Handyfotos richtig herum
     } catch {
-      alert(texts.errFileRead);
+      toastError(texts.errFileRead);
       return;
     }
     if (token !== opened) {
@@ -585,8 +588,9 @@ function setupScheduleCustom(api: DashboardApi, config: StreamAlertsConfig) {
       const overview = await api.callModuleAction<ScheduleOverview>('stream_alerts', 'schedule-custom', payload);
       close();
       renderSchedule(overview, config);
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       saveBtn.disabled = false;
     }
@@ -676,9 +680,10 @@ function setupEditors(api: DashboardApi, config: StreamAlertsConfig): Editors {
         if (subscriptionId) updateLinkTarget(subscriptionId, channelLabel(channelName, i18n.channelDeleted));
         if (uploadsPayload) warn(await saveUploads(api, i18n, id, uploadsPayload));
         close();
-        warnings.forEach((text) => alert(text));
+        toastSaved();
+        warnings.forEach((text) => toastWarning(text));
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       } finally {
         saveBtn.disabled = false;
       }
@@ -743,7 +748,7 @@ function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig, edito
     const platform = platformSelect.value;
 
     if (!usernameInput.value.trim()) {
-      alert(i18n.alertUsernameRequired);
+      toastError(i18n.alertUsernameRequired);
       return;
     }
     // Neue Videos (nur YouTube): eigener Aufruf nach dem Anlegen — ohne Einstellungen nicht nötig (ohne Eintrag ist alles aus)
@@ -786,14 +791,15 @@ function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig, edito
       } catch (err) {
         // Der Kanal ist angelegt — die neuen Videos lassen sich im YouTube-Tab nochmal speichern
         closeForm();
-        warnings.forEach((text) => alert(text));
-        alert(errorMessage(err));
+        warnings.forEach((text) => toastWarning(text));
+        toastError(errorMessage(err));
         return;
       }
       closeForm();
-      warnings.forEach((text) => alert(text));
+      toastSaved();
+      warnings.forEach((text) => toastWarning(text));
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmBtn.disabled = false;
     }
@@ -827,7 +833,7 @@ function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig, edito
         refreshSubscriptions(config);
         if (platform === 'twitch') void refreshSchedule(api, config);
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       }
     }
   });
@@ -865,8 +871,8 @@ function setupLinks(api: DashboardApi, i18n: I18n) {
   confirmLinkBtn.addEventListener('click', async () => {
     const subA = subASelect.value;
     const subB = subBSelect.value;
-    if (!subA || !subB) { alert(i18n.alertBothChannels); return; }
-    if (subA === subB) { alert(i18n.alertDifferentChannels); return; }
+    if (!subA || !subB) { toastError(i18n.alertBothChannels); return; }
+    if (subA === subB) { toastError(i18n.alertDifferentChannels); return; }
 
     confirmLinkBtn.disabled = true;
     try {
@@ -884,8 +890,9 @@ function setupLinks(api: DashboardApi, i18n: I18n) {
       refreshLinks();
 
       linkForm.classList.add('hidden');
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmLinkBtn.disabled = false;
     }
@@ -900,7 +907,7 @@ function setupLinks(api: DashboardApi, i18n: I18n) {
       row.remove();
       refreshLinks();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     }
   });
 }

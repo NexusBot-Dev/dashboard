@@ -7,6 +7,7 @@ import { watchForm } from '../unsaved-changes';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { refreshEmojiPreview, setupEmojiPickers } from '../emoji-picker';
 import { customEmojiName, customEmojiUrl, isValidEmojiInput } from '../../lib/emoji';
+import { clearProblems, toastError, toastSaved, toastWarning } from '../toast';
 
 interface ReactionRolesConfig {
   guildId: string;
@@ -76,7 +77,7 @@ function setupGroups(api: DashboardApi, i18n: I18n) {
 
   confirmBtn.addEventListener('click', async () => {
     const name = nameInput.value.trim();
-    if (!name) { alert(i18n.alertGroupNameRequired); return; }
+    if (!name) { toastError(i18n.alertGroupNameRequired); return; }
 
     confirmBtn.disabled = true;
     try {
@@ -101,8 +102,9 @@ function setupGroups(api: DashboardApi, i18n: I18n) {
 
       groupForm.classList.add('hidden');
       nameInput.value = '';
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmBtn.disabled = false;
     }
@@ -186,7 +188,10 @@ function setupNewMessage(api: DashboardApi, i18n: I18n) {
 
     // Der Text ist in jedem Fall gespeichert; der Status sagt, ob Discord nachgezogen wurde
     const hint = ({ saved_only: i18n.editStatusSavedOnly, not_own: i18n.editStatusNotOwn, failed: i18n.editStatusFailed } as Record<string, string>)[result.status];
-    if (hint) alert(hint);
+    if (hint) {
+      clearProblems();
+      toastWarning(hint);
+    } else toastSaved();
   }
 
   async function createMessage(title: string, description: string) {
@@ -241,19 +246,20 @@ function setupNewMessage(api: DashboardApi, i18n: I18n) {
     list.appendChild(block);
 
     closeForm();
+    toastSaved();
   }
 
   confirmBtn.addEventListener('click', async () => {
     const title = titleInput.value.trim();
     const description = descInput.value.trim();
-    if (!title || !description) { alert(i18n.alertTitleDescRequired); return; }
+    if (!title || !description) { toastError(i18n.alertTitleDescRequired); return; }
 
     confirmBtn.disabled = true;
     try {
       if (editingId) await saveEdit(editingId, title, description);
       else await createMessage(title, description);
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmBtn.disabled = false;
     }
@@ -317,8 +323,8 @@ function setupEntryForm(api: DashboardApi, i18n: I18n) {
   confirmBtn.addEventListener('click', async () => {
     if (!target) return;
     const emoji = emojiInput.value.trim();
-    if (!emoji) { alert(i18n.alertEmojiRequired); return; }
-    if (!isValidEmojiInput(emoji)) { alert(i18n.alertInvalidEmoji); return; }
+    if (!emoji) { toastError(i18n.alertEmojiRequired); return; }
+    if (!isValidEmojiInput(emoji)) { toastError(i18n.alertInvalidEmoji); return; }
 
     const mode = modeSelect.value;
     const groupId = mode === 'unique' ? groupSelect.value || null : null;
@@ -364,8 +370,9 @@ function setupEntryForm(api: DashboardApi, i18n: I18n) {
 
       entryForm.classList.add('hidden');
       target = null;
+      toastSaved();
     } catch (err) {
-      alert(errorMessage(err));
+      toastError(errorMessage(err));
     } finally {
       confirmBtn.disabled = false;
     }
@@ -395,7 +402,7 @@ function setupDeletes(api: DashboardApi, i18n: I18n) {
         });
         row.remove();
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       }
       return;
     }
@@ -411,7 +418,7 @@ function setupDeletes(api: DashboardApi, i18n: I18n) {
         });
         block.remove();
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
       }
     }
   });

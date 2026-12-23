@@ -65,6 +65,15 @@ test.describe('Handy', () => {
     await expect(button).toBeFocused();
   });
 
+  test('Tastatur: Fokus geht ins geöffnete Menü', async ({ page }) => {
+    await page.goto(guildPath('levels/'));
+    await page.locator('#mobile-sidebar-btn').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#sidebar nav a').first()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#sidebar nav a').nth(1)).toBeFocused();
+  });
+
   test('nach einem Seitenwechsel ist das Menü zu und lässt sich wieder öffnen', async ({ page }) => {
     await page.goto(guildPath('levels/'));
     await page.locator('#mobile-sidebar-btn').click();
@@ -90,6 +99,35 @@ for (const [name, viewport] of [['Handy', PHONE], ['Desktop', { width: 1280, hei
   });
 }
 
+for (const [name, viewport] of [['Handy', PHONE], ['Desktop', { width: 1280, height: 720 }]] as const) {
+  test(`${name}: mit Shift+Tab liegt kein Feld hinter der Kopfleiste`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    for (const sub of ['levels/', 'settings/']) {
+      await page.goto(guildPath(sub));
+      await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
+      if (sub === 'settings/') await page.selectOption('#setting-locale', 'en');   // Speichern-Leiste klebt zusätzlich
+      await page.evaluate(() => {
+        window.scrollTo(0, document.body.scrollHeight);
+        [...document.querySelectorAll<HTMLElement>('main button, main select, main input')].filter((el) => el.offsetParent && !(el as any).disabled).at(-1)!.focus();
+      });
+      const covered: string[] = [];
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press('Shift+Tab');
+        const el = await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement;
+          if (!el.closest('main')) return null;
+          const bars = [...document.querySelectorAll('header, #save-bar:not(.hidden)')].filter((bar) => !bar.contains(el));
+          const bottom = Math.max(...bars.map((bar) => bar.getBoundingClientRect().bottom));
+          return { name: el.id || el.innerText, hidden: el.getBoundingClientRect().top < bottom - 1 && !el.closest('#save-bar') };
+        });
+        if (!el) break;
+        if (el.hidden) covered.push(el.name);
+      }
+      expect(covered, sub).toEqual([]);
+    }
+  });
+}
+
 test('Desktop: Seitenleiste ohne Fläche daneben, Escape blendet sie nicht aus', async ({ page }) => {
   await page.goto(guildPath('levels/'));
   await page.keyboard.press('Escape');
@@ -107,6 +145,41 @@ test('erster Tab-Schritt: „Zum Inhalt springen“', async ({ page }) => {
   await expect(page.locator('#main')).toBeFocused();
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => !!document.activeElement?.closest('main'))).toBe(true);
+});
+
+test('„Zum Inhalt springen“ behält den offenen Tab, auch nach dem Neuladen', async ({ page }) => {
+  await page.goto(guildPath('tickets/#categories'));
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main')).toBeFocused();
+  expect(new URL(page.url()).hash).toBe('#categories');
+  await page.reload();
+  await expect(page.locator('#tab-categories')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Menüs der Kopfleiste: aria-expanded stimmt, nur eins ist offen, Escape gibt den Fokus zurück', async ({ page }) => {
+  await page.goto(guildPath(''));
+  const menus = [['#server-switcher-btn', '#server-switcher-dropdown'], ['#lang-switcher-btn', '#lang-dropdown'],
+    ['#notifications-btn', '#notifications-dropdown'], ['#user-menu-btn', '#user-dropdown']];
+  const open = () => page.evaluate((all) => all.filter(([, menu]) => !document.querySelector(menu)!.classList.contains('hidden')).map(([btn]) => btn), menus);
+  for (const [btn, menu] of menus) {
+    await expect(page.locator(btn)).toHaveAttribute('aria-expanded', 'false');
+    await page.locator(btn).click();
+    await expect(page.locator(menu)).toBeVisible();
+    await expect(page.locator(btn)).toHaveAttribute('aria-expanded', 'true');
+    expect(await open()).toEqual([btn]);   // das vorige ist zu
+  }
+  await page.locator('h1').click();
+  expect(await open()).toEqual([]);
+  await expect(page.locator('#user-menu-btn')).toHaveAttribute('aria-expanded', 'false');
+
+  await page.locator('#lang-switcher-btn').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#lang-dropdown button').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#lang-switcher-btn')).toBeFocused();
+  await expect(page.locator('#lang-switcher-btn')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('Sprachmenü schließt mit Escape', async ({ page }) => {

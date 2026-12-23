@@ -23,6 +23,25 @@ export async function login(context: BrowserContext, sessionId = SESSION_ID) {
   await context.addCookies([{ name: SESSION_COOKIE, value: sessionId, domain: new URL(APP_URL).hostname, path: '/', secure: true }]);
   // Eingeloggte Tests laufen unter der CSP aus Produktion (setzt dort nginx): Blockiert sie ein Skript, fällt es auf
   await applyProductionCsp(context);
+  await reportToasts(context);
+}
+
+/** Wer die Meldungen einer Seite mitliest (collectDialogs) */
+const toastListeners = new WeakMap<Page, ((text: string) => void)[]>();
+const reporting = new WeakSet<BrowserContext>();
+
+/** Jede neue Meldung (src/scripts/toast.ts) an den Test geben — auch solche, die gleich wieder verschwinden */
+async function reportToasts(context: BrowserContext) {
+  if (reporting.has(context)) return;
+  reporting.add(context);
+  await context.exposeBinding('__reportToast', ({ page }, text: string) => toastListeners.get(page)?.forEach((listen) => listen(text)));
+  await context.addInitScript(() => {
+    new MutationObserver((mutations) => {
+      for (const node of mutations.flatMap((m) => [...m.addedNodes])) {
+        if (node instanceof HTMLElement && node.dataset.toast && node.dataset.toast !== 'saved') (window as any).__reportToast(node.dataset.text);
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
 }
 
 /** POST wie von unseren eigenen Seiten: echtes fetch im Browser, mit Origin und Sec-Fetch-Site */
@@ -56,9 +75,13 @@ export async function waitForBotCall(key: string, index = 0): Promise<any> {
   return body;
 }
 
-/** Sammelt alle alert/confirm-Texte; confirm wird bestätigt (oder abgelehnt, wenn accept=false) */
+/**
+ * Sammelt alles, was die Seite sagt: Rückfragen (confirm, wird bestätigt oder bei accept=false abgelehnt) und Meldungen
+ * (Fehler, Hinweise, besondere Erfolge). Das einfache „Gespeichert“ zählt nicht, dafür gibt es expectSaved().
+ */
 export function collectDialogs(page: Page, { accept = true } = {}) {
   const messages: string[] = [];
+  toastListeners.set(page, [...(toastListeners.get(page) ?? []), (text) => messages.push(text)]);
   page.on('dialog', async (dialog) => {
     messages.push(dialog.message());
     // Kommt der Dialog erst, während der Test schon endet, ist die Seite weg — das ist kein Fehler
@@ -67,6 +90,9 @@ export function collectDialogs(page: Page, { accept = true } = {}) {
   });
   return messages;
 }
+
+/** Meldung „Gespeichert“ ist zu sehen */
+export const expectSaved = (page: Page) => expect(page.locator('#toasts [data-toast="saved"]')).toContainText(t('common.saved'));
 
 export const guildPath = (sub: string) => `/server/${GUILD_ID}/${sub}`;
 

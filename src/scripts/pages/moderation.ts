@@ -4,6 +4,7 @@
 import { byId, createDashboardApi, readPageConfig, type ApiMessages } from '../dashboard-api';
 import { setupScrollFade } from '../scroll-fade';
 import { setupTabs } from '../tabs';
+import { toastError } from '../toast';
 
 interface ModerationConfig {
   guildId: string;
@@ -113,7 +114,7 @@ function setupModerationPage() {
         removeBtn.closest('[data-warning]')?.remove();
         if (member) refreshWarnedMember(root, member, i18n);
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
         removeBtn.disabled = false;
       }
       return;
@@ -128,7 +129,7 @@ function setupModerationPage() {
         clearBtn.closest('[data-warn-member]')?.remove();
         refreshList(root, 'warnings', i18n);
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
         clearBtn.disabled = false;
       }
       return;
@@ -146,7 +147,7 @@ function setupModerationPage() {
         btn.closest('[data-search-value]')?.remove();
         if (key) refreshList(root, key, i18n);
       } catch (err) {
-        alert(errorMessage(err));
+        toastError(errorMessage(err));
         btn.disabled = false;
       }
       return;

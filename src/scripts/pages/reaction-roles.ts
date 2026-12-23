@@ -3,6 +3,7 @@
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { renderDiscordMarkdown } from '../../lib/discordMarkdown';
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
+import { watchForm } from '../unsaved-changes';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { refreshEmojiPreview, setupEmojiPickers } from '../emoji-picker';
 import { customEmojiName, customEmojiUrl, isValidEmojiInput } from '../../lib/emoji';
@@ -69,6 +70,7 @@ function setupGroups(api: DashboardApi, i18n: I18n) {
   if (!addGroupBtn || addGroupBtn.dataset.bound === 'true') return;
   addGroupBtn.dataset.bound = 'true';
 
+  watchForm(groupForm);   // beim Schließen immer geleert
   addGroupBtn.addEventListener('click', () => { groupForm.classList.remove('hidden'); nameInput.focus(); });
   cancelBtn.addEventListener('click', () => { groupForm.classList.add('hidden'); nameInput.value = ''; });
 
@@ -135,6 +137,7 @@ function setupNewMessage(api: DashboardApi, i18n: I18n) {
     if (descPreview) descPreview.innerHTML = val ? renderDiscordMarkdown(val) : '—';
   };
 
+  const markFormSaved = watchForm(form);
   function openForm(mode: 'create' | 'edit', block?: HTMLElement) {
     editingId = mode === 'edit' && block ? block.dataset.messageBlock! : null;
     const isEdit = editingId !== null;
@@ -146,6 +149,7 @@ function setupNewMessage(api: DashboardApi, i18n: I18n) {
     descInput.value = isEdit ? block!.dataset.description ?? '' : '';
     updatePreview();
     form.classList.remove('hidden');
+    markFormSaved();
     form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     titleInput.focus();
   }
@@ -288,6 +292,7 @@ function setupEntryForm(api: DashboardApi, i18n: I18n) {
   entryForm.dataset.bound = 'true';
 
   let target: { messageId: string; channelId: string } | null = null;
+  const markFormSaved = watchForm(entryForm);
 
   modeSelect.addEventListener('change', () => {
     groupWrap.classList.toggle('hidden', modeSelect.value !== 'unique');
@@ -303,6 +308,7 @@ function setupEntryForm(api: DashboardApi, i18n: I18n) {
     modeSelect.value = 'toggle';
     groupWrap.classList.add('hidden');
     entryForm.classList.remove('hidden');
+    markFormSaved();
     entryForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 

@@ -4,6 +4,7 @@
 import { renderDiscordMarkdown } from '../lib/discordMarkdown';
 import { plainEmojiText } from '../lib/emoji';
 import { byId, type DashboardApi } from './dashboard-api';
+import { watchForm } from './unsaved-changes';
 
 export interface PanelInfo {
   id: number;
@@ -76,6 +77,7 @@ function setupPanelEditor(api: DashboardApi, i18n: PanelsI18n, panels: PanelInfo
 
   let editing: PanelInfo | null = null;
 
+  const markSaved = watchForm(editor);
   function open(panel: PanelInfo | null) {
     editing = panel;
     titleEl.textContent = panel ? i18n.panelEditorEditTitle : i18n.panelEditorAddTitle;
@@ -88,6 +90,7 @@ function setupPanelEditor(api: DashboardApi, i18n: PanelsI18n, panels: PanelInfo
     channelSelect.value = known ? panel!.channel_id! : '';
     descInput.dispatchEvent(new Event('panel-editor:filled'));
     editor!.classList.remove('hidden');
+    markSaved();
     nameInput.focus();
   }
   function close() { editor!.classList.add('hidden'); editing = null; }
@@ -153,6 +156,7 @@ function setupPanelEditor(api: DashboardApi, i18n: PanelsI18n, panels: PanelInfo
           alert(errorMessage(err));
         }
       }
+      markSaved();
       location.reload();
     } catch (err) {
       alert(errorMessage(err));

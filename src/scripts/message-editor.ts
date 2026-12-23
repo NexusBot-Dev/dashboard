@@ -2,6 +2,7 @@
 // Jede Liste trägt ihr eigenes data-config; mehrere Listen auf einer Seite stören sich nicht.
 import { renderPreview } from '../lib/discordMarkdown';
 import type { DashboardApi } from './dashboard-api';
+import { watchForm } from './unsaved-changes';
 
 interface EditorConfig {
   module: 'welcome' | 'boosts';
@@ -47,12 +48,14 @@ function setupEditor(root: HTMLElement, api: DashboardApi) {
   }
   textarea.addEventListener('input', updatePreview);
 
+  const markFormSaved = watchForm(form);
   function openForm(row?: HTMLElement) {
     editingId = row ? row.dataset.messageRow! : null;
     formTitle.textContent = row ? i18n.formEditTitle : i18n.formAddTitle;
     textarea.value = row ? row.querySelector('[data-message-text]')!.textContent ?? '' : '';
     updatePreview();
     form.classList.remove('hidden');
+    markFormSaved();
     textarea.focus();
   }
   function closeForm() {

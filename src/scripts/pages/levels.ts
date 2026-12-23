@@ -2,6 +2,7 @@
 // Gebündeltes Modul: läuft einmal pro Seitenladen; bei Navigation über den ClientRouter
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
+import { watchForm, watchUnsaved } from '../unsaved-changes';
 import { isSwitchOn, setSwitch } from '../switch';
 import { setupChipPicker, type PickerOptions } from '../chip-picker';
 
@@ -59,6 +60,7 @@ function setupXpSettings(api: DashboardApi, i18n: I18n) {
   maxInput.addEventListener('input', refresh);
   // Sofort einmal prüfen: Änderungen vor dem Verdrahten (astro:page-load kommt erst nach dem Laden) lösen kein Ereignis aus
   refresh();
+  watchUnsaved(saveBtn.closest<HTMLElement>('section')!, isDirty);
 
   saveBtn.addEventListener('click', async () => {
     // Number statt parseInt: aus „12.5“ würde sonst still 12
@@ -97,6 +99,7 @@ function setupVoiceXp(api: DashboardApi, i18n: I18n) {
   minInput.addEventListener('input', refresh);
   maxInput.addEventListener('input', refresh);
   refresh();
+  watchUnsaved(saveBtn.closest<HTMLElement>('section')!, isDirty);
 
   saveBtn.addEventListener('click', async () => {
     const xpMin = Number(minInput.value);
@@ -131,6 +134,7 @@ function setupLevelUpChannel(api: DashboardApi, i18n: I18n) {
   select.addEventListener('change', refresh);
   // Sofort einmal prüfen: Änderungen vor dem Verdrahten (astro:page-load kommt erst nach dem Laden) lösen kein Ereignis aus
   refresh();
+  watchUnsaved(select, () => select.value !== select.dataset.initial);
 
   saveBtn.addEventListener('click', async () => {
     saveBtn.disabled = true;
@@ -200,6 +204,7 @@ function setupLevelRoles(api: DashboardApi, i18n: I18n) {
   if (!addBtn || !form || !formTitle || !confirmBtn || !cancelBtn || !levelInput || !roleSelect || !list || !template || !emptyNote) return;
 
   const refreshEmptyNote = () => emptyNote.classList.toggle('hidden', list.querySelector('[data-level-role-row]') !== null);
+  const markFormSaved = watchForm(form);
 
   function openForm(row?: HTMLElement) {
     const level = row?.dataset.levelRoleRow;
@@ -208,6 +213,7 @@ function setupLevelRoles(api: DashboardApi, i18n: I18n) {
     levelInput!.disabled = Boolean(level);
     roleSelect!.value = row?.dataset.roleId ?? '';
     form!.classList.remove('hidden');
+    markFormSaved();
     levelInput!.focus();
   }
 

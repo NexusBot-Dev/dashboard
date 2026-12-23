@@ -2,6 +2,7 @@
 // Gebündeltes Modul: läuft einmal pro Seitenladen; bei Navigation über den ClientRouter
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
+import { watchForm, watchUnsaved } from '../unsaved-changes';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupTabs } from '../tabs';
 import { setupCategoryForms, setupFormEditor, type FormLimits, type FormsI18n } from '../ticket-forms';
@@ -49,6 +50,7 @@ function setupCategories(api: DashboardApi, i18n: I18n) {
   let editingId: string | null = null;
   let editingName = '';
 
+  const markFormSaved = watchForm(form);
   function openForm(row: HTMLElement | null) {
     editingId = row ? row.dataset.categoryRow ?? null : null;
     editingName = row ? row.dataset.categoryName ?? '' : '';
@@ -59,6 +61,7 @@ function setupCategories(api: DashboardApi, i18n: I18n) {
     panelField?.classList.toggle('hidden', Boolean(row));
     if (panelSelect) panelSelect.selectedIndex = 0;
     form!.classList.remove('hidden');
+    markFormSaved();
     nameInput.focus();
   }
   function closeForm() { form!.classList.add('hidden'); editingId = null; }
@@ -101,6 +104,7 @@ function setupCategories(api: DashboardApi, i18n: I18n) {
         if (panelSelect?.value) body.panel_id = Number(panelSelect.value);
         await api.callModuleAction('tickets', 'create-category', body);
       }
+      markFormSaved();
       location.reload();
     } catch (err) {
       alert(errorMessage(err));
@@ -122,6 +126,8 @@ function setupTimeouts(api: DashboardApi, i18n: I18n) {
   const refresh = () => { saveBtn.disabled = !(closureChanged() || deletionChanged()); };
   closure.addEventListener('change', refresh);
   deletion.addEventListener('change', refresh);
+  watchUnsaved(closure, closureChanged);
+  watchUnsaved(deletion, deletionChanged);
 
   saveBtn.addEventListener('click', async () => {
     // Nur geänderte Werte schicken — der Bot akzeptiert ausschließlich die festen Auswahlwerte
@@ -154,6 +160,7 @@ function setupLogChannel(api: DashboardApi, i18n: I18n) {
   saveBtn.dataset.bound = 'true';
 
   select.addEventListener('change', () => { saveBtn.disabled = select.value === select.dataset.initial; });
+  watchUnsaved(select, () => select.value !== select.dataset.initial);
 
   saveBtn.addEventListener('click', async () => {
     saveBtn.disabled = true;

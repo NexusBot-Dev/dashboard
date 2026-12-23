@@ -5,6 +5,7 @@ import { renderDiscordMarkdown } from '../../lib/discordMarkdown';
 import type { EmojiPart } from '../../lib/emoji';
 import { previewParts, previewText, type MentionLabels, type MentionNames } from '../../lib/mentions';
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
+import { watchForm } from '../unsaved-changes';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupScrollFade } from '../scroll-fade';
 
@@ -99,6 +100,7 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
   }
   descInput.addEventListener('input', updatePreview);
 
+  const markFormSaved = watchForm(form);
   function openForm(row?: HTMLElement) {
     editingId = row ? row.dataset.embedRow! : null;
     formTitle.textContent = row ? i18n.embedFormEditTitle : i18n.embedFormAddTitle;
@@ -110,6 +112,7 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
     channelSelect.value = row?.dataset.channelId ?? '';
     updatePreview();
     form.classList.remove('hidden');
+    markFormSaved();
     nameInput.focus();
   }
   function closeForm() {
@@ -187,6 +190,7 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
   const confirmScheduleBtn = byId<HTMLButtonElement>('confirm-schedule-btn');
   const cancelScheduleBtn = byId<HTMLButtonElement>('cancel-schedule-btn');
   let schedulingId: string | null = null;
+  const markScheduleSaved = watchForm(scheduleForm);
 
   cancelScheduleBtn?.addEventListener('click', () => { scheduleForm.classList.add('hidden'); schedulingId = null; });
 
@@ -199,6 +203,7 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
     try {
       // Der Bot rechnet Datum/Uhrzeit in der Zeitzone des Servers um
       await api.callModuleAction('embeds', 'schedule', { embed_id: schedulingId, scheduled_at: `${date}T${time}` });
+      markScheduleSaved();
       location.reload(); // einfachste zuverlässige Art, die neue Badge korrekt anzuzeigen
     } catch (err) {
       alert(errorMessage(err));
@@ -220,6 +225,7 @@ function setupEmbeds(list: HTMLElement, api: DashboardApi, config: EmbedsConfig)
       schedulingId = id;
       form.classList.add('hidden');
       scheduleForm.classList.remove('hidden');
+      markScheduleSaved();
     } else if (target.closest('[data-post-now]')) {
       if (!confirm(i18n.confirmPostNow)) return;
       try {

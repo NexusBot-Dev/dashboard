@@ -6,6 +6,7 @@
   },
   "common": {
     "save": "Speichern",
+    "unsaved_confirm": "Du hast ungespeicherte Änderungen. Seite trotzdem verlassen?",
     "skip_to_content": "Zum Inhalt springen",
     "noscript_title": "JavaScript wird benötigt",
     "noscript_text": "Das Dashboard funktioniert nur mit aktiviertem JavaScript.",
@@ -711,6 +712,7 @@
     "warn_text_label": "Warntext im Channel",
     "alert_honeypot_required": "Bitte Channel-Name und Warntext angeben.",
     "confirm_delete_honeypot": "Honeypot wirklich löschen? Der Channel wird ebenfalls entfernt.",
+    "confirm_module_off_honeypot": "AutoMod ausschalten? Dabei wird der Honeypot-Channel {channel} gelöscht. Warntext, Bestrafung und Zähler bleiben gespeichert.",
     "unexpected_response": "Unerwartete Antwort (Status {status})",
     "honeypot_catches": "🍯 {count} gefangen",
     "honeypot_message_title": "Warnnachricht im Channel",

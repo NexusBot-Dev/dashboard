@@ -29,11 +29,14 @@ function setupToggle(root: HTMLElement) {
   };
 
   async function save(enabled: boolean) {
+    // Folge des Ausschaltens, die eine Seite ansagen will (AutoMod: Honeypot-Channel wird gelöscht)
+    if (!enabled && root.dataset.confirmOff && !confirm(root.dataset.confirmOff)) return;
     const before = isSwitchOn(toggle);
     show(enabled);
     toggle.disabled = enableBtn.disabled = true;
     try {
       await api.callModuleAction('modules', 'toggle', { changes: { [moduleKey]: enabled } });
+      if (!enabled) root.dispatchEvent(new Event('module-off'));
     } catch (err) {
       show(before);
       alert(errorMessage(err));

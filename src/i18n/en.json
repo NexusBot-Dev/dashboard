@@ -6,6 +6,7 @@
   },
   "common": {
     "save": "Save",
+    "unsaved_confirm": "You have unsaved changes. Leave the page anyway?",
     "skip_to_content": "Skip to content",
     "noscript_title": "JavaScript is required",
     "noscript_text": "The dashboard only works with JavaScript enabled.",
@@ -711,6 +712,7 @@
     "warn_text_label": "Warning text in the channel",
     "alert_honeypot_required": "Please provide a channel name and warning text.",
     "confirm_delete_honeypot": "Really delete the honeypot? The channel will also be removed.",
+    "confirm_module_off_honeypot": "Turn off AutoMod? This deletes the honeypot channel {channel}. Its text, punishment and catches stay saved.",
     "unexpected_response": "Unexpected response (status {status})",
     "honeypot_catches": "🍯 {count} caught",
     "honeypot_message_title": "Warning message in the channel",

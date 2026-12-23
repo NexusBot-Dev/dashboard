@@ -1,6 +1,7 @@
 // Einzelne Channel-Einstellung mit eigenem Speichern-Button (Welcome-, Boost-Channel, ...).
 // Markup: <div data-channel-setting="<settings-feld>"> mit <select data-initial="..."> und <button data-role="save">.
 import type { DashboardApi } from './dashboard-api';
+import { watchUnsaved } from './unsaved-changes';
 
 export function setupChannelSettings(api: DashboardApi, saveLabels: { save: string; saving: string }) {
   document.querySelectorAll<HTMLElement>('[data-channel-setting]').forEach((root) => {
@@ -15,6 +16,7 @@ export function setupChannelSettings(api: DashboardApi, saveLabels: { save: stri
     select.addEventListener('change', refresh);
     // Sofort einmal prüfen: Änderungen vor dem Verdrahten (astro:page-load kommt erst nach dem Laden) lösen kein Ereignis aus
     refresh();
+    watchUnsaved(select, () => select.value !== select.dataset.initial);
     saveBtn.addEventListener('click', async () => {
       saveBtn.disabled = true;
       saveBtn.textContent = saveLabels.saving;

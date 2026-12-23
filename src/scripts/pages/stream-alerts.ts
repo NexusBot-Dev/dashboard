@@ -2,6 +2,7 @@
 // Gebündeltes Modul: läuft einmal pro Seitenladen; bei Navigation über den ClientRouter
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
+import { watchForm, watchUnsaved } from '../unsaved-changes';
 import { MESSAGE_MAX_LENGTH, PLATFORM_META, PLATFORM_TABS, channelLabel, subscriptionLabel } from '../../lib/streamPlatforms';
 import {
   SCHEDULE_IMAGE_HEIGHT, SCHEDULE_IMAGE_MAX_BASE64, SCHEDULE_IMAGE_QUALITIES, SCHEDULE_IMAGE_WIDTH, SCHEDULE_MAX_TEXT_LENGTH, renderScheduleText, scheduleCanToggle, scheduleCropRect,
@@ -169,6 +170,7 @@ function setupPingRoles(root: HTMLElement, api: DashboardApi, i18n: I18n) {
   selects.forEach((s) => s.addEventListener('change', refresh));
   // Sofort einmal prüfen: Änderungen vor dem Verdrahten (astro:page-load kommt erst nach dem Laden) lösen kein Ereignis aus
   refresh();
+  watchUnsaved(selects[0].closest<HTMLElement>('section')!, isDirty);
 
   saveBtn.addEventListener('click', async () => {
     saveBtn.disabled = true;
@@ -380,6 +382,7 @@ function setupScheduleCustom(api: DashboardApi, config: StreamAlertsConfig) {
   let removeStored = false;                // gespeichertes Bild beim Speichern entfernen
   let storedState: 'none' | 'loading' | 'loaded' | 'failed' = 'none';
   let opened = 0;                          // verwirft Antworten zu einem inzwischen anders geöffneten Editor
+  const markSaved = watchForm(form, () => [picked !== null, removeStored]);
 
   const sample = () => {
     const login = entry!.streamer_name.toLowerCase();
@@ -483,6 +486,7 @@ function setupScheduleCustom(api: DashboardApi, config: StreamAlertsConfig) {
 
     textarea.value = target.custom_text ?? '';
     form!.classList.remove('hidden');
+    markSaved();
     renderText();
     renderImage();
     if (premium && target.custom_image_hash) void loadStored(opened, target.monitored_channel_id);
@@ -624,6 +628,7 @@ function setupEditors(api: DashboardApi, config: StreamAlertsConfig): Editors {
     if (!editor || !title || !channelSelect || !messageInput || !saveBtn || !cancelBtn) return;
     const uploads = platform === 'youtube' ? uploadsForm('edit-youtube-uploads') : null;
     let editing: string | null = null;
+    const markSaved = watchForm(editor);
 
     const close = () => {
       editor.classList.add('hidden');
@@ -638,6 +643,7 @@ function setupEditors(api: DashboardApi, config: StreamAlertsConfig): Editors {
       uploads?.fill(readUploads(row));
       row.after(editor);
       editor.classList.remove('hidden');
+      markSaved();
       editor.scrollIntoView({ block: 'nearest' });
       messageInput.focus({ preventScroll: true });
     };
@@ -701,6 +707,7 @@ function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig, edito
   const uploads = uploadsForm('uploads');
   const showUploadsSection = () => uploadsSection?.classList.toggle('hidden', platformSelect.value !== 'youtube');
   platformSelect.addEventListener('change', showUploadsSection);
+  const markFormSaved = watchForm(form);
 
   /** Formular „Hinzufügen“ in der Übersicht, optional mit vorgewählter Plattform */
   function openForm(platform?: string) {
@@ -711,6 +718,7 @@ function setupSubscriptions(api: DashboardApi, config: StreamAlertsConfig, edito
     uploads?.fill(UPLOADS_OFF);
     showUploadsSection();
     form!.classList.remove('hidden');
+    markFormSaved();
     usernameInput!.focus();
   }
   const closeForm = () => form!.classList.add('hidden');
@@ -835,7 +843,11 @@ function setupLinks(api: DashboardApi, i18n: I18n) {
   const linksList = byId('links-list');
   if (!addLinkBtn || !linkForm || !subASelect || !subBSelect || !confirmLinkBtn || !cancelLinkBtn || !linksList) return;
 
-  addLinkBtn.addEventListener('click', () => linkForm.classList.remove('hidden'));
+  const markFormSaved = watchForm(linkForm);
+  addLinkBtn.addEventListener('click', () => {
+    if (linkForm.classList.contains('hidden')) markFormSaved();   // Auswahl vom letzten Mal zählt nicht
+    linkForm.classList.remove('hidden');
+  });
   cancelLinkBtn.addEventListener('click', () => linkForm.classList.add('hidden'));
 
   function fillSide(row: HTMLElement, side: 'a' | 'b', option: HTMLOptionElement) {

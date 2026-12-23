@@ -6,6 +6,7 @@
   },
   "common": {
     "save": "Guardar",
+    "unsaved_confirm": "Tienes cambios sin guardar. ¿Salir de la página de todos modos?",
     "skip_to_content": "Saltar al contenido",
     "noscript_title": "Se necesita JavaScript",
     "noscript_text": "El panel solo funciona con JavaScript activado.",
@@ -711,6 +712,7 @@
     "warn_text_label": "Texto de advertencia en el canal",
     "alert_honeypot_required": "Indica el nombre del canal y el texto de advertencia.",
     "confirm_delete_honeypot": "¿Eliminar realmente el honeypot? El canal también se eliminará.",
+    "confirm_module_off_honeypot": "¿Desactivar AutoMod? Al hacerlo se elimina el canal honeypot {channel}. El texto, la sanción y el contador se conservan.",
     "unexpected_response": "Respuesta inesperada (estado {status})",
     "honeypot_catches": "🍯 {count} atrapados",
     "honeypot_message_title": "Mensaje de aviso en el canal",

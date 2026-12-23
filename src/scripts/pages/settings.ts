@@ -2,6 +2,7 @@
 // Gebündeltes Modul: läuft einmal pro Seitenladen; bei Navigation über den ClientRouter
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { byId, createDashboardApi, readPageConfig, type ApiMessages } from '../dashboard-api';
+import { allowLeaving, watchUnsaved } from '../unsaved-changes';
 import { setSwitch } from '../switch';
 
 interface SettingsConfig {
@@ -73,6 +74,7 @@ function setupSettingsPage() {
   // Sofort einmal prüfen: Änderungen vor dem Verdrahten (astro:page-load kommt erst nach dem Laden) lösen kein Ereignis aus
   syncColorLabel();
   refreshSaveBar();
+  watchUnsaved(form, isDirty);
 
   announcementsToggle?.addEventListener('click', () => {
     setSwitch(announcementsToggle, announcementsToggle.getAttribute('aria-checked') !== 'true');
@@ -221,6 +223,7 @@ function setupDangerZone() {
       });
       if (deleteNow && !result.deleted) alert(i18n.deleteFailed);
       // Komplett neu laden: die Serverliste zeigt den Server danach mit Einladungs-Link
+      allowLeaving();
       window.location.assign('/server/');
     } catch (err) {
       showError(err instanceof Error ? err.message : String(err));

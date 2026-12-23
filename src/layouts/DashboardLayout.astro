@@ -70,6 +70,10 @@ if (premiumExpiresAt) {
 
     <title>{fullTitle}</title>
 
+    <!-- Vor dem ClientRouter: Beim Zurück-Knopf muss die Rückfrage vor ihm an der Reihe sein -->
+    <script>
+      import '../scripts/unsaved-changes';
+    </script>
     <ClientRouter />
   </head>
   <body class="bg-[#09090b] text-slate-100">
@@ -99,7 +103,7 @@ if (premiumExpiresAt) {
             isOwner={isOwner}
         />
 
-      <main id="main" tabindex="-1" class="flex-1 scroll-mt-32 md:scroll-mt-16 focus:outline-none">
+      <main id="main" tabindex="-1" data-unsaved-confirm={t('common.unsaved_confirm')} class="flex-1 scroll-mt-32 md:scroll-mt-16 focus:outline-none">
         <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <slot />
         </div>

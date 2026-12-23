@@ -2,6 +2,7 @@
 // Gebündeltes Modul: läuft einmal pro Seitenladen; bei Navigation über den ClientRouter
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
+import { watchUnsaved } from '../unsaved-changes';
 import { setupChannelSettings } from '../channel-setting';
 import { setupChipPicker } from '../chip-picker';
 import { setupGreetingStyles } from '../greeting-style';
@@ -37,6 +38,7 @@ function setupGoodbye(api: DashboardApi, i18n: I18n) {
     refresh();
   });
   channelSelect.addEventListener('change', refresh);
+  watchUnsaved(channelSelect.closest<HTMLElement>('section')!, isDirty);
 
   saveBtn.addEventListener('click', async () => {
     saveBtn.disabled = true;

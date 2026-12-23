@@ -2,6 +2,7 @@
 // Jeder Bereich trägt sein eigenes data-config; Welcome, Boost und Abschied stören sich nicht.
 import type { DashboardApi } from './dashboard-api';
 import { isSwitchOn, setSwitch } from './switch';
+import { watchUnsaved } from './unsaved-changes';
 import { imageHost, isKnownImageHost, isUserTrustedHost, trustHost, untrustHost } from '../lib/imageHosts';
 
 type Kind = 'welcome' | 'boost' | 'goodbye';
@@ -246,6 +247,7 @@ function setupStyle(root: HTMLElement, api: DashboardApi) {
   });
 
   refresh();
+  watchUnsaved(root, isDirty);
 }
 
 export function setupGreetingStyles(api: DashboardApi) {

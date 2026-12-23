@@ -4,6 +4,7 @@
 // gehen durch renderDiscordMarkdown, das HTML vorher escaped.
 import { renderDiscordMarkdown } from '../lib/discordMarkdown';
 import { byId, type DashboardApi } from './dashboard-api';
+import { watchForm } from './unsaved-changes';
 
 export interface FormsI18n {
   editorAddTitle: string;
@@ -441,6 +442,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
     updatePreview();
   }
 
+  const markSaved = watchForm(editor);
   function open(data: FormData | null) {
     form = data
       ? { ...data, fields: data.fields.map((f) => ({
@@ -454,6 +456,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
     titleInput.value = form.title;
     renderFields();
     editor!.classList.remove('hidden');
+    markSaved();
     nameInput.focus();
   }
 
@@ -497,6 +500,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
     saveBtn.disabled = true;
     try {
       await api.callModuleAction('tickets', 'save-form', body);
+      markSaved();
       location.reload();
     } catch (err) {
       alert(errorMessage(err));

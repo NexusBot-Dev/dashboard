@@ -2,6 +2,7 @@
 // Gebündeltes Modul: läuft einmal pro Seitenladen; bei Navigation über den ClientRouter
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
+import { watchForm, watchUnsaved } from '../unsaved-changes';
 import { isSwitchOn, setSwitch } from '../switch';
 import { setupTabs } from '../tabs';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
@@ -20,6 +21,7 @@ interface AutomodConfig {
     noKeywords: string;
     alertHoneypotRequired: string;
     confirmDeleteHoneypot: string;
+    confirmModuleOffTemplate: string;   // enthält "{channel}"
     alertWarnTextRequired: string;
     alertTextReposted: string;
     alertTextSavedOnly: string;
@@ -171,6 +173,7 @@ function setupEscalation(api: DashboardApi) {
   });
 
   refresh();
+  watchUnsaved(card, () => current() !== saved);
 }
 
 // ── Shield-Whitelist (src/components/automod/ShieldWhitelist.astro) ──────────────────────────────
@@ -229,6 +232,7 @@ function setupShieldWhitelist(api: DashboardApi) {
   boxes.forEach((box) => box.addEventListener('change', () => {
     if (saveRoles) saveRoles.disabled = !changed();
   }));
+  if (roleSection) watchUnsaved(roleSection, changed);
   saveRoles?.addEventListener('click', async () => {
     saveRoles.disabled = true;
     try {
@@ -269,6 +273,7 @@ function setupKeywords(root: HTMLElement, api: DashboardApi, i18n: I18n) {
   }
 
   // Gespeicherter Stand steht in defaultValue: Abbrechen stellt ihn wieder her
+  watchUnsaved(form, () => textarea.value !== textarea.defaultValue);
   editBtn.addEventListener('click', () => form.classList.remove('hidden'));
   cancelBtn.addEventListener('click', () => {
     textarea.value = textarea.defaultValue;
@@ -308,6 +313,9 @@ function trackChanges(fields: Field[], saveBtn: HTMLButtonElement) {
   // Sofort einmal prüfen: Änderungen, die vor dem Verdrahten gemacht wurden (astro:page-load kommt erst
   // nach dem vollständigen Laden), hätten sonst kein Ereignis ausgelöst und der Button bliebe aus
   refresh();
+  // Ohne Honeypot sind Warntext und Bestrafung ausgeblendet — dann zählen angefangene Änderungen daran nicht mehr
+  fields.forEach((f) => watchUnsaved(f, () => f.value !== (f.dataset.initial ?? '')
+    && !f.closest('[data-honeypot-detail]')?.classList.contains('hidden')));
   /** Gespeicherten Stand übernehmen (Werte vom Bot) */
   const commit = (values: Map<Field, string>) => {
     values.forEach((value, f) => { f.value = value; f.dataset.initial = value; });
@@ -368,17 +376,30 @@ function setupHoneypot(api: DashboardApi, i18n: I18n) {
 
   // Warn-Nachricht und Bestrafung gibt es nur bei einem vorhandenen Honeypot
   const detailSections = Array.from(document.querySelectorAll<HTMLElement>('[data-honeypot-detail]'));
+  const moduleToggle = document.querySelector<HTMLElement>('[data-module-toggle-root]');
+  // AutoMod ausschalten löscht den Honeypot-Channel (nur Administratoren dürfen das): der Schalter fragt vorher nach
+  const warnBeforeModuleOff = (active: boolean) => {
+    if (!moduleToggle) return;
+    if (active && !deleteBtn.disabled) {
+      moduleToggle.dataset.confirmOff = i18n.confirmModuleOffTemplate.replace('{channel}', () => channelLabel.textContent!.trim());
+    } else delete moduleToggle.dataset.confirmOff;
+  };
   const showActive = (active: boolean) => {
+    warnBeforeModuleOff(active);
     activeSection.classList.toggle('hidden', !active);
     inactiveSection.classList.toggle('hidden', active);
     detailSections.forEach((section) => section.classList.toggle('hidden', !active));
   };
+
+  warnBeforeModuleOff(!activeSection.classList.contains('hidden'));
+  moduleToggle?.addEventListener('module-off', () => showActive(false));   // der Bot hat ihn mit entfernt
 
   const texts = trackChanges([titleInput, textInput], saveTextBtn);
   const updateTextPreview = bindPreview(textInput, textPreview);
   bindPreview(warnTextInput, warnTextPreview);
   const punishment = trackChanges([punishMembers, punishBots, daysSelect], savePunishBtn);
 
+  watchForm(form);
   createBtn.addEventListener('click', () => form.classList.remove('hidden'));
   cancelBtn.addEventListener('click', () => form.classList.add('hidden'));
 
@@ -534,6 +555,7 @@ function setupRuleCards(root: HTMLElement, api: DashboardApi, config: AutomodCon
       form.addEventListener('input', refresh);
       form.addEventListener('change', refresh);
       refresh();
+      watchUnsaved(form, () => Object.keys(changed()).length > 0);
 
       saveBtn.addEventListener('click', () => withBusyButton(saveBtn, i18n, async () => {
         const result = await api.callModuleAction<Record<string, unknown>>('automod', action, { rule_key: kind, ...changed() });

@@ -2,6 +2,7 @@
 // Gebündeltes Modul: läuft einmal pro Seitenladen; bei Navigation über den ClientRouter
 // sorgt astro:page-load dafür, dass die neue Seite neu verdrahtet wird.
 import { byId, createDashboardApi, readPageConfig, type ApiMessages, type DashboardApi } from '../dashboard-api';
+import { watchForm } from '../unsaved-changes';
 import { renderDiscordMarkdown } from '../../lib/discordMarkdown';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { setupScrollFade } from '../scroll-fade';
@@ -31,6 +32,8 @@ function setupCreateForm(root: HTMLElement, api: DashboardApi) {
   const submitBtn = form?.querySelector<HTMLButtonElement>('[type="submit"]');
   if (!form || !errorEl || !submitBtn) return;
 
+  const markSaved = watchForm(form);
+
   // Pflichtfelder prüft der Browser selbst (required/min/max) — submit kommt erst danach
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -46,6 +49,7 @@ function setupCreateForm(root: HTMLElement, api: DashboardApi) {
         end_time: `${fd.get('end_date')}T${fd.get('end_clock')}`,
         winners_count: fd.get('winners_count'),
       });
+      markSaved();
       window.location.reload();
     } catch (err) {
       errorEl.textContent = errorMessage(err);

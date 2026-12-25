@@ -9,6 +9,7 @@ import { renderDiscordMarkdown } from '../../../../lib/discordMarkdown';
 import EmojiPicker from '../../../../components/EmojiPicker.astro';
 import { customEmojiName, customEmojiUrl, type ServerEmoji } from '../../../../lib/emoji';
 import type { GuildChannel } from '../../../../lib/channels';
+import PremiumLink from '../../../../components/PremiumLink.astro';
 
 const { guildId } = Astro.params;
 const moduleEnabled = (await getModuleStates(guildId!).catch(() => null))?.reaction_roles ?? false;
@@ -212,7 +213,7 @@ const i18n = {
       </div>
       <div id="new-msg-display-wrap" class="mb-4">
         <label for="new-msg-display-mode" class="block text-xs font-medium text-slate-300 mb-1.5">
-          {t('reaction_roles.display_mode_label')} {!premiumActive && <span class="text-xs font-normal text-slate-400">{t('reaction_roles.premium_dropdown_hint')}</span>}
+          {t('reaction_roles.display_mode_label')} {!premiumActive && <span class="text-xs font-normal text-slate-400"><PremiumLink text={t('reaction_roles.premium_dropdown_hint')} /></span>}
         </label>
         <select id="new-msg-display-mode" class="w-full max-w-xs px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
           <option value="reaction">{t('reaction_roles.display_mode_reaction_option')}</option>
@@ -248,7 +249,7 @@ const i18n = {
 
       <div class="mb-4">
         <label for="entry-mode-select" class="block text-xs font-medium text-slate-300 mb-1.5">
-          {t('reaction_roles.mode_label')} {!premiumActive && <span class="text-xs font-normal text-slate-400">{t('reaction_roles.premium_unique_hint')}</span>}
+          {t('reaction_roles.mode_label')} {!premiumActive && <span class="text-xs font-normal text-slate-400"><PremiumLink text={t('reaction_roles.premium_unique_hint')} /></span>}
         </label>
         <select id="entry-mode-select" class="w-full max-w-xs px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
           <option value="toggle">{t('reaction_roles.toggle_option')}</option>

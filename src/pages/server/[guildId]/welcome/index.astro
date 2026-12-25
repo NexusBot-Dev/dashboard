@@ -14,6 +14,7 @@ import { callGuildAction, getServerEmojis } from '../../../../lib/botApi';
 import { renderPreview } from '../../../../lib/discordMarkdown';
 import { intlLocale } from '../../../../i18n';
 import type { GuildChannel } from '../../../../lib/channels';
+import PremiumLink from '../../../../components/PremiumLink.astro';
 
 const { guildId } = Astro.params;
 const moduleStates = await getModuleStates(guildId!).catch(() => null);
@@ -287,7 +288,7 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
       <div class="text-sm text-slate-400 space-y-1">
         <p>{t('auto_roles.pending_hint')}</p>
         <p>{t('auto_roles.dangerous_hint')}</p>
-        {autoRolesPremiumMax !== null && <p class="text-primary-400">{t('auto_roles.premium_hint', { max: autoRolesPremiumMax })}</p>}
+        {autoRolesPremiumMax !== null && <p class="text-primary-400"><PremiumLink text={t('auto_roles.premium_hint', { max: autoRolesPremiumMax })} /></p>}
       </div>
     </div>
 

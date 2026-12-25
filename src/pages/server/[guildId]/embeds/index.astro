@@ -1,6 +1,6 @@
 ---
 import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
-import Badge from '../../../../components/Badge.astro';
+import PremiumLink from '../../../../components/PremiumLink.astro';
 import EmbedRow from '../../../../components/EmbedRow.astro';
 import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
 import pool from '../../../../lib/db';
@@ -132,7 +132,7 @@ const i18n = {
     <p class="text-sm text-slate-400 mb-5">
       <span id="embeds-count">{t('embeds.embeds_count', { count: embeds.length, limit })}</span>
       {!premiumActive && limitPremium > limitFree && (
-        <span id="embeds-premium-hint" class="ml-1">— <Badge variant="primary">Premium</Badge> {t('embeds.premium_hint', { max: limitPremium })}</span>
+        <span id="embeds-premium-hint" class="ml-1">— <PremiumLink /> {t('embeds.premium_hint', { max: limitPremium })}</span>
       )}
     </p>
 
@@ -233,7 +233,7 @@ const i18n = {
       ) : (
         <div class="flex items-center justify-between rounded-lg bg-slate-800/50 p-3">
           <p class="text-sm text-slate-400">{t('embeds.premium_scheduling_desc')}</p>
-          <Badge variant="primary">Premium</Badge>
+          <PremiumLink />
         </div>
       )}
     </div>

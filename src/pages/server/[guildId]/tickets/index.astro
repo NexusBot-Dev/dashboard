@@ -10,6 +10,7 @@ import { plainEmojiText } from '../../../../lib/emoji';
 import pool from '../../../../lib/db';
 import { callGuildAction, getServerEmojis } from '../../../../lib/botApi';
 import type { GuildChannel } from '../../../../lib/channels';
+import PremiumLink from '../../../../components/PremiumLink.astro';
 
 const { guildId } = Astro.params;
 const t = Astro.locals.t;
@@ -299,7 +300,7 @@ const i18n = {
         <p class="text-sm text-slate-400 mb-5">
           {t('tickets.panels_count', { count: panels.length, limit: panelLimit })}
           {!panelsPremium && panels.length >= panelLimitFree && (
-            <span class="ml-1">— <Badge variant="primary">Premium</Badge> {t('tickets.panels_premium_hint', { max: panelLimitPremium })}</span>
+            <span class="ml-1">— <PremiumLink /> {t('tickets.panels_premium_hint', { max: panelLimitPremium })}</span>
           )}
         </p>
 
@@ -422,7 +423,7 @@ const i18n = {
         <p class="text-sm text-slate-400 mb-5">
           {t('tickets.categories_count', { count: categories.length, limit })}
           {!premiumActive && categories.length >= limitFree && (
-            <span class="ml-1">— <Badge variant="primary">Premium</Badge> {t('tickets.premium_hint', { max: limitPremium })}</span>
+            <span class="ml-1">— <PremiumLink /> {t('tickets.premium_hint', { max: limitPremium })}</span>
           )}
         </p>
 
@@ -511,7 +512,7 @@ const i18n = {
         <p class="text-sm text-slate-400 mb-5">
           {t('tickets.forms.count', { count: forms.length, limit: formLimit })}
           {!formsPremium && forms.length >= formLimitFree && (
-            <span class="ml-1">— <Badge variant="primary">Premium</Badge> {t('tickets.forms.premium_hint', { max: formLimitPremium })}</span>
+            <span class="ml-1">— <PremiumLink /> {t('tickets.forms.premium_hint', { max: formLimitPremium })}</span>
           )}
         </p>
 

@@ -1,7 +1,7 @@
 ---
 // Liste eigener Bot-Nachrichten mit Hinzufügen/Bearbeiten/Löschen, Limit und Live-Vorschau.
 // Genutzt für Welcome- und Boost-Nachrichten; Verhalten aus src/scripts/message-editor.ts.
-import Badge from './Badge.astro';
+import PremiumLink from './PremiumLink.astro';
 import MarkdownToolbar from './MarkdownToolbar.astro';
 import { renderPreview } from '../lib/discordMarkdown';
 import type { ServerEmoji } from '../lib/emoji';
@@ -56,7 +56,7 @@ const config = {
   <p class="text-sm text-slate-400 mb-5">
     <span data-role="count">{t(`${textKey}.messages_count`, { count: messages.length, limit })}</span>
     {!premiumActive && limitPremium > limitFree && (
-      <span data-role="premium-hint" class="ml-1">— <Badge variant="primary">Premium</Badge> {t(`${textKey}.premium_hint`, { max: limitPremium })}</span>
+      <span data-role="premium-hint" class="ml-1">— <PremiumLink /> {t(`${textKey}.premium_hint`, { max: limitPremium })}</span>
     )}
   </p>
 

@@ -39,7 +39,7 @@ const AREAS: Area[] = [
   { name: 'Einstellungen', path: 'settings/', field: '#setting-locale', value: 'en' },
   { name: 'Einstellungen: Schalter', path: 'settings/', field: '#announcements-toggle' },
   { name: 'Level: XP', path: 'levels/', field: '#xp-min-input', value: '3' },
-  { name: 'Level: Voice-XP', path: 'levels/', field: '#voice-xp-toggle' },
+  { name: 'Level: Voice-XP', path: 'levels/', field: '#voice-xp-min-input', value: '6' },
   { name: 'Level: Channel', path: 'levels/', field: '#levelup-channel-select', value: CHANNELS[0].id },
   { name: 'Level: Rolle', path: 'levels/', open: '#add-level-role-btn', field: '#new-level-input', value: '7' },
   { name: 'Embeds: neues Embed', path: 'embeds/', open: '#add-embed-btn', field: '#embed-description-input', value: 'Entwurf' },

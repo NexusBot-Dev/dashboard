@@ -2,7 +2,7 @@
 // „Aussehen“ einer Willkommens-, Boost- oder Abschiedsnachricht (Bot: greetings/get-styles, greetings/set-style).
 // Darstellung, Titel, Bild/GIF, Farbe (Premium) und je Art eigene Schalter — mit Live-Vorschau.
 // Verhalten: src/scripts/greeting-style.ts
-import Badge from './Badge.astro';
+import PremiumLink from './PremiumLink.astro';
 
 export type GreetingKind = 'welcome' | 'boost' | 'goodbye';
 export interface GreetingStyleValue {
@@ -118,7 +118,7 @@ const SWITCH = 'relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded
             disabled={!enabled || !premiumActive || v.color === null}
             class="h-9 w-14 rounded border border-slate-700 bg-slate-900 disabled:opacity-40" />
           {!premiumActive && (
-            <span class="text-xs text-slate-400" data-role="color-premium"><Badge variant="primary">Premium</Badge> {t('greeting_style.color_premium_hint')}</span>
+            <span class="text-xs text-slate-400" data-role="color-premium"><PremiumLink /> {t('greeting_style.color_premium_hint')}</span>
           )}
         </div>
       </div>

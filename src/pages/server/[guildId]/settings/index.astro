@@ -7,6 +7,7 @@ import { intlLocale } from '../../../../i18n';
 import { getCachedUserGuilds } from '../../../../lib/guildsCache';
 import { PREMIUM_STORE_URL } from '../../../../config';
 import type { GuildChannel } from '../../../../lib/channels';
+import PremiumLink from '../../../../components/PremiumLink.astro';
 
 const { guildId } = Astro.params;
 const t = Astro.locals.t;
@@ -224,7 +225,7 @@ const i18n = {
               class:list={['text-xs font-medium text-slate-400 hover:text-primary-400 underline underline-offset-2 transition-colors', { hidden: accentColor === DEFAULT_ACCENT }]}
             >{t('settings.accent_color_reset')}</button>
           )}
-          {!premiumActive && <span class="text-xs text-slate-400">{t('settings.premium_custom_color_hint')}</span>}
+          {!premiumActive && <span class="text-xs text-slate-400"><PremiumLink text={t('settings.premium_custom_color_hint')} /></span>}
         </div>
       </div>
 

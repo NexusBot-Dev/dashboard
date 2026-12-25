@@ -1,0 +1,26 @@
+---
+// „Premium“ neben gesperrten Funktionen und Limits: führt wie der Knopf oben rechts zum Abo im Discord-Store.
+// Ohne text das Label, mit text der Hinweis selbst — darin wird das Wort „Premium“ zum Link (in allen Sprachen gleich).
+import Badge from './Badge.astro';
+import { PREMIUM_STORE_URL } from '../config';
+
+interface Props {
+  text?: string;
+}
+
+const { text } = Astro.props;
+const label = Astro.locals.t('common.upgrade_premium');
+const at = text?.indexOf('Premium') ?? -1;
+const link = { href: PREMIUM_STORE_URL, target: '_blank', rel: 'noopener noreferrer', title: label, 'data-premium-link': '' };
+---
+
+{text === undefined ? (
+  <a {...link} class="group/premium inline-flex rounded-full align-middle">
+    <Badge variant="primary" class="gap-1 transition-colors group-hover/premium:border-primary-500 group-hover/premium:text-primary-200">
+      Premium
+      <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+    </Badge>
+  </a>
+) : at < 0 ? text : (
+  <Fragment>{text.slice(0, at)}<a {...link} class="font-medium text-primary-400 underline underline-offset-2 hover:text-primary-300">Premium</a>{text.slice(at + 'Premium'.length)}</Fragment>
+)}

@@ -166,7 +166,7 @@ test.describe('Voice-XP', () => {
   const voiceMax = (page: Page) => page.locator('#voice-xp-max-input');
   const saveVoiceBtn = (page: Page) => page.locator('#save-voice-xp-btn');
 
-  test('standardmäßig aus; einschalten und Werte ändern sendet alles zusammen', async ({ page }) => {
+  test('standardmäßig aus; der Schalter speichert sofort, Werte über den Knopf', async ({ page }) => {
     await page.goto(PAGE);
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
     await expect(voiceMin(page)).toHaveValue('5');
@@ -174,18 +174,33 @@ test.describe('Voice-XP', () => {
     await expect(saveVoiceBtn(page)).toBeDisabled();
 
     await toggle(page).click();
+    expect(await waitForBotCall('leveling/set-voice-xp')).toEqual(expect.objectContaining({ enabled: true, xp_min: 5, xp_max: 8 }));
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
-    await expect(saveVoiceBtn(page)).toBeEnabled();
+    await expect(saveVoiceBtn(page)).toBeDisabled();   // nichts mehr offen
+
     await voiceMax(page).fill('10');
     await saveVoiceBtn(page).click();
-    expect(await waitForBotCall('leveling/set-voice-xp')).toEqual(expect.objectContaining({ enabled: true, xp_min: 5, xp_max: 10 }));
+    expect(await waitForBotCall('leveling/set-voice-xp', 1)).toEqual(expect.objectContaining({ enabled: true, xp_min: 5, xp_max: 10 }));
     await expect(saveVoiceBtn(page)).toBeDisabled();
+  });
 
-    // Zurückschalten auf den gespeicherten Stand: nichts zu speichern
+  test('Umschalten speichert angefangene Werte nicht mit, sie bleiben stehen', async ({ page }) => {
+    await page.goto(PAGE);
+    await voiceMax(page).fill('999');   // noch nicht gespeichert (und zu hoch)
     await toggle(page).click();
+    expect(await waitForBotCall('leveling/set-voice-xp')).toEqual(expect.objectContaining({ enabled: true, xp_min: 5, xp_max: 8 }));
+    await expect(voiceMax(page)).toHaveValue('999');
     await expect(saveVoiceBtn(page)).toBeEnabled();
+  });
+
+  test('Umschalten schlägt fehl: Meldung, Schalter springt zurück', async ({ page }) => {
+    await resetBot({ 'leveling/set-voice-xp': { status: 400, error: 'Geht nicht' } });
+    const dialogs = collectDialogs(page);
+    await page.goto(PAGE);
     await toggle(page).click();
-    await expect(saveVoiceBtn(page)).toBeDisabled();
+    await expect.poll(() => dialogs.join()).toContain('Geht nicht');
+    await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
+    await expect(toggle(page)).toBeEnabled();
   });
 
   test('gespeicherter Stand wird angezeigt', async ({ page }) => {

@@ -24,7 +24,8 @@ interface Save {
 
 const SAVES: Save[] = [
   { name: 'Level: XP', path: 'levels/', fill: { '#xp-min-input': '3' }, save: '#save-xp-btn', call: 'leveling/set-xp-settings' },
-  { name: 'Level: Voice-XP', path: 'levels/', fill: { '#voice-xp-toggle': null }, save: '#save-voice-xp-btn', call: 'leveling/set-voice-xp' },
+  { name: 'Level: Voice-XP', path: 'levels/', fill: { '#voice-xp-min-input': '6' }, save: '#save-voice-xp-btn', call: 'leveling/set-voice-xp' },
+  { name: 'Level: Voice-XP an/aus', path: 'levels/', fill: { '#voice-xp-toggle': null }, call: 'leveling/set-voice-xp' },
   { name: 'Level: Channel', path: 'levels/', fill: { '#levelup-channel-select': CHANNELS[0].id }, save: '#save-levelup-btn', call: 'leveling/set-levelup-channel' },
   { name: 'Level: Rolle', path: 'levels/', open: '#add-level-role-btn', fill: { '#new-level-input': '7', '#new-role-select': ROLES[0].id }, save: '#confirm-level-role-btn', call: 'leveling/set-role' },
   { name: 'Embeds: bearbeiten', path: 'embeds/', open: '[data-edit-embed]', fill: { '#embed-description-input': 'Neu' }, save: '#confirm-embed-btn', call: 'embeds/edit' },

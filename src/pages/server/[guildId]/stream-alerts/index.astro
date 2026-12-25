@@ -7,7 +7,7 @@ import SubRow, { type Subscription } from '../../../../components/stream-alerts/
 import LinkRow from '../../../../components/stream-alerts/LinkRow.astro';
 import ScheduleRow from '../../../../components/stream-alerts/ScheduleRow.astro';
 import Tabs from '../../../../components/Tabs.astro';
-import Badge from '../../../../components/Badge.astro';
+import PremiumLink from '../../../../components/PremiumLink.astro';
 import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
 import UploadsFields from '../../../../components/stream-alerts/UploadsFields.astro';
 import ChannelEditor from '../../../../components/stream-alerts/ChannelEditor.astro';
@@ -203,7 +203,7 @@ const pageConfig = {
       <section class="rounded-xl glass-panel p-6 mb-6">
         <h2 class="text-base font-bold text-white mb-1">{t('stream_alerts.ping_roles_title')}</h2>
         <p class="text-sm text-slate-400 mb-4">
-          {premiumActive ? t('stream_alerts.ping_roles_desc_premium') : t('stream_alerts.ping_roles_desc_free')}
+          {premiumActive ? t('stream_alerts.ping_roles_desc_premium') : <PremiumLink text={t('stream_alerts.ping_roles_desc_free')} />}
         </p>
 
         {premiumActive ? (
@@ -401,7 +401,7 @@ const pageConfig = {
           <>
             <p class="text-sm text-slate-400" id="schedule-desc">{t('stream_alerts.schedule_desc', { days: schedule.days })}</p>
             {!schedule.premium_active && schedule.premium_limit > schedule.limit && (
-              <p class="text-sm text-slate-400 mt-1">{t('stream_alerts.schedule_premium_hint', { max: schedule.premium_limit })}</p>
+              <p class="text-sm text-slate-400 mt-1"><PremiumLink text={t('stream_alerts.schedule_premium_hint', { max: schedule.premium_limit })} /></p>
             )}
             <!-- Immer da, damit renderSchedule ihn nach jeder Antwort des Bots ein- oder ausblenden kann
                  (das Recht kann sich ändern, während die Seite offen ist) -->
@@ -427,7 +427,7 @@ const pageConfig = {
               <div id="schedule-custom-premium" class="hidden">
                 <div class="flex items-center justify-between gap-3 rounded-lg bg-slate-800/50 p-3">
                   <p class="text-sm text-slate-400">{t('stream_alerts.schedule_custom_premium')}</p>
-                  <Badge variant="primary">Premium</Badge>
+                  <PremiumLink />
                 </div>
                 <p id="schedule-custom-stored" class="hidden text-xs text-slate-400 mt-2"></p>
               </div>

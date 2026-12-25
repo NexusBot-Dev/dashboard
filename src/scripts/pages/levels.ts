@@ -94,10 +94,26 @@ function setupVoiceXp(api: DashboardApi, i18n: I18n) {
   const saveBtn = byId<HTMLButtonElement>('save-voice-xp-btn');
   if (!toggle || !minInput || !maxInput || !saveBtn) return;
 
-  const isDirty = () => String(isSwitchOn(toggle)) !== toggle.dataset.initial
-    || minInput.value !== minInput.dataset.initial || maxInput.value !== maxInput.dataset.initial;
+  const isDirty = () => minInput.value !== minInput.dataset.initial || maxInput.value !== maxInput.dataset.initial;
   const refresh = () => { saveBtn.disabled = !isDirty(); };
-  toggle.addEventListener('click', () => { setSwitch(toggle, !isSwitchOn(toggle)); refresh(); });
+  // Wie die anderen Schalter oben an einer Karte: speichert sofort, mit den gespeicherten Werten. Geänderte bleiben offen
+  toggle.addEventListener('click', async () => {
+    const enabled = !isSwitchOn(toggle);
+    setSwitch(toggle, enabled);
+    toggle.disabled = saveBtn.disabled = true;
+    try {
+      await api.callModuleAction('leveling', 'set-voice-xp', {
+        enabled, xp_min: Number(minInput.dataset.initial), xp_max: Number(maxInput.dataset.initial),
+      });
+      toastSaved();
+    } catch (err) {
+      setSwitch(toggle, !enabled);
+      toastError(errorMessage(err));
+    } finally {
+      toggle.disabled = false;
+      refresh();
+    }
+  });
   minInput.addEventListener('input', refresh);
   maxInput.addEventListener('input', refresh);
   refresh();
@@ -110,18 +126,17 @@ function setupVoiceXp(api: DashboardApi, i18n: I18n) {
     if (![xpMin, xpMax].every((v) => Number.isInteger(v) && v >= 1 && v <= limit)) { toastError(i18n.alertInvalidVoiceXp); return; }
     if (xpMin > xpMax) { toastError(i18n.alertMinGtMax); return; }
 
-    saveBtn.disabled = true;
+    toggle.disabled = saveBtn.disabled = true;
     saveBtn.textContent = i18n.saving;
     try {
-      const enabled = isSwitchOn(toggle);
-      await api.callModuleAction('leveling', 'set-voice-xp', { enabled, xp_min: xpMin, xp_max: xpMax });
-      toggle.dataset.initial = String(enabled);
+      await api.callModuleAction('leveling', 'set-voice-xp', { enabled: isSwitchOn(toggle), xp_min: xpMin, xp_max: xpMax });
       minInput.dataset.initial = minInput.value;
       maxInput.dataset.initial = maxInput.value;
       toastSaved();
     } catch (err) {
       toastError(errorMessage(err));
     } finally {
+      toggle.disabled = false;
       saveBtn.textContent = i18n.save;
       refresh();
     }

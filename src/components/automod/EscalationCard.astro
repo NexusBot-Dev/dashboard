@@ -4,6 +4,7 @@
 import Switch from '../Switch.astro';
 import EscalationStep from './EscalationStep.astro';
 import type { EscalationData, RuleTexts } from '../../lib/automodRules';
+import PremiumLink from '../PremiumLink.astro';
 
 interface Props {
   data: EscalationData;
@@ -38,7 +39,7 @@ const saveBtnClass = 'px-4 py-2 rounded-lg text-sm font-semibold btn-primary-sur
     {t('automod.escalation_downgrade', { max: data.max_steps })}
   </p>
   <p class:list={['mt-3 text-xs text-slate-400', { hidden: data.steps.length < data.max_steps }]} data-escalation-limit>
-    {isPremium ? t('automod.escalation_limit', { max: data.max_steps }) : t('automod.escalation_limit_free', { max: data.premium_max_steps })}
+    {isPremium ? t('automod.escalation_limit', { max: data.max_steps }) : <PremiumLink text={t('automod.escalation_limit_free', { max: data.premium_max_steps })} />}
   </p>
 
   <div class="flex flex-wrap items-center gap-3 mt-4">

@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import logoImg from '../assets/logo.png';
+import type { ModuleKey } from '../lib/modules';
 import { DASHBOARD_NAV_LINKS, OWNER_ONLY_MODULE_KEYS, BRAND_NAME } from '../config';
 
 interface Props {
@@ -8,8 +9,9 @@ interface Props {
   guildName?: string;
   guildId?: string;
   isOwner?: boolean;
+  modules?: Record<string, boolean> | null; // An/Aus der Module; null = unbekannt, dann ohne Punkte
 }
-const { currentPath, guildId, isOwner = false } = Astro.props;
+const { currentPath, guildId, isOwner = false, modules = null } = Astro.props;
 const t = Astro.locals.t;
 
 const NAV_LABELS: Record<string, string> = {
@@ -26,13 +28,27 @@ const NAV_LABELS: Record<string, string> = {
   settings: t('settings.title'),
 };
 
+// Module hinter einer Seite: Der Punkt ist an, sobald eines davon an ist (nach dem Umschalten: src/scripts/module-toggle.ts).
+// Ohne Eintrag (Übersicht, Moderation, Embeds, …): immer aktiv, kein Punkt
+const NAV_MODULES: Record<string, ModuleKey[]> = {
+  levels: ['levels'],
+  'stream-alerts': ['stream_alerts'],
+  welcome: ['welcome', 'auto_roles', 'boosts'],
+  'reaction-roles': ['reaction_roles'],
+  automod: ['automod'],
+  tickets: ['tickets'],
+};
+
 const navLinks = DASHBOARD_NAV_LINKS
   .filter(link => !OWNER_ONLY_MODULE_KEYS.includes(link.key) || isOwner)
   .map(link => {
     const resolvedHref = guildId ? link.href.replace(':guildId', guildId) : link.href;
     // Übersicht nur exakt, alle anderen auch für Unterseiten aktiv
     const isActive = link.key === 'overview' ? currentPath === resolvedHref : currentPath.startsWith(resolvedHref);
-    return { ...link, label: NAV_LABELS[link.key] ?? link.label, resolvedHref, isActive };
+    const pageModules = modules && NAV_MODULES[link.key]
+      ? Object.fromEntries(NAV_MODULES[link.key].map((key) => [key, modules[key]]))
+      : null;
+    return { ...link, label: NAV_LABELS[link.key] ?? link.label, resolvedHref, isActive, pageModules };
   });
 ---
 
@@ -67,6 +83,16 @@ const navLinks = DASHBOARD_NAV_LINKS
       >
         <Fragment set:html={link.icon} />
         <span>{link.label}</span>
+        {link.pageModules && (
+          <span
+            data-nav-modules={JSON.stringify(link.pageModules)}
+            data-on={String(Object.values(link.pageModules).some(Boolean))}
+            class="group/dot ml-auto h-2 w-2 flex-shrink-0 rounded-full bg-slate-600 data-[on=true]:bg-primary-500"
+          >
+            <span class="sr-only group-data-[on=false]/dot:hidden">({t('modules.state_on')})</span>
+            <span class="sr-only group-data-[on=true]/dot:hidden">({t('modules.state_off')})</span>
+          </span>
+        )}
       </a>
     ))}
   </nav>

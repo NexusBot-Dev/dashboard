@@ -6,6 +6,7 @@ import { loadSession } from '../lib/session';
 import { getManageableGuilds } from '../lib/manageableGuilds';
 import { CLIENT_ID, OWNER_DISCORD_ID } from '../lib/secrets';
 import pool from '../lib/db';
+import { getModuleStates } from '../lib/modules';
 import '../styles/global.css';
 import Sidebar from '../components/Sidebar.astro';
 import { SITE_TITLE } from '../config';
@@ -44,11 +45,12 @@ async function getPremiumExpiry(id: string): Promise<Date | null> {
   return row?.expires_at ? new Date(row.expires_at) : null; // NULL = unbefristet → keine Warnung
 }
 
-const [switchableGuilds, premiumExpiresAt] = await Promise.all([
+const [switchableGuilds, premiumExpiresAt, modules] = await Promise.all([
   (session && guildId)
     ? getManageableGuilds(session.accessToken, CLIENT_ID).catch(() => [])
     : Promise.resolve([]),
   guildId ? getPremiumExpiry(guildId).catch(() => null) : Promise.resolve(null),
+  guildId ? getModuleStates(guildId).catch(() => null) : Promise.resolve(null),
 ]);
 
 const PREMIUM_WARN_DAYS = 7;
@@ -89,7 +91,7 @@ if (premiumExpiresAt) {
         </div>
       </div>
     </noscript>
-    {guildId && <Sidebar currentPath={currentPath} guildName={guildName} guildId={guildId} isOwner={isOwner} />}
+    {guildId && <Sidebar currentPath={currentPath} guildName={guildName} guildId={guildId} isOwner={isOwner} modules={modules} />}
 
     <div class:list={["pt-14 md:pt-0 min-h-screen flex flex-col", { "md:ml-64": guildId }]}>
         <TopHeader 

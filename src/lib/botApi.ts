@@ -1,4 +1,5 @@
 import { DASHBOARD_TOKEN, BOT_INTERNAL_URL } from './secrets';
+import type { ServerEmoji } from './emoji';
 
 export class BotApiError extends Error {
   code: string;
@@ -220,3 +221,11 @@ export interface AdminOverview {
   cached_seconds: number;
 }
 
+/** Server-Emojis für die Emoji-Auswahl. Klappt das nicht (Bot offline), gibt es dort nur die Standard-Emojis. */
+export async function getServerEmojis(Astro: Parameters<typeof callGuildAction>[0], guildId: string): Promise<ServerEmoji[]> {
+  try {
+    return (await callGuildAction(Astro, 'guild', 'emojis', guildId)).emojis;
+  } catch {
+    return [];
+  }
+}

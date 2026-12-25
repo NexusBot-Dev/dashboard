@@ -4,6 +4,7 @@
 import type Picker from 'emoji-picker-element/picker';
 import type { EmojiClickEventDetail, I18n } from 'emoji-picker-element/shared';
 import { customEmojiName, customEmojiUrl, isUnicodeEmoji } from '../lib/emoji';
+import { toastError } from './toast';
 
 import dataDe from 'emoji-picker-element-data/de/cldr/data.json?url';
 import dataEn from 'emoji-picker-element-data/en/cldr/data.json?url';
@@ -13,6 +14,7 @@ import dataPt from 'emoji-picker-element-data/pt/cldr/data.json?url';
 interface PickerConfig {
   lang: string;
   serverCategory: string;
+  tooLong: string;
   serverEmojis: { name: string; url: string; code: string }[];
 }
 
@@ -150,7 +152,7 @@ function setupPicker(root: HTMLElement) {
         const value = detail.unicode ?? codeByUrl.get((detail.emoji as { url?: string }).url ?? '') ?? '';
         if (!value) return;
         if (insert) {
-          insertAtCursor(input, value);
+          if (!insertAtCursor(input, value)) toastError(config.tooLong.replace('{max}', String(input.maxLength)));
         } else {
           input.value = value;
           input.dispatchEvent(new Event('input', { bubbles: true }));

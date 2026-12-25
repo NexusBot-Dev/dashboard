@@ -1,5 +1,6 @@
-// Markdown-Toolbar über Textfeldern (fett, kursiv, Überschriften, Listen, Code).
+// Markdown-Leiste über Textfeldern (fett, kursiv, Überschriften, Listen, Code, Emojis).
 // Markup: <div data-md-toolbar="<textarea-id>"> mit Buttons <button data-md="bold|italic|…">.
+import { setupEmojiPickers } from './emoji-picker';
 
 function wrapSelection(ta: HTMLTextAreaElement, before: string, after = before) {
   const start = ta.selectionStart, end = ta.selectionEnd;
@@ -25,7 +26,9 @@ function prefixLines(ta: HTMLTextAreaElement, prefix: string) {
   ta.focus();
 }
 
+/** Verdrahtet alle Leisten der Seite samt Emoji-Auswahl (mehrfacher Aufruf ist unschädlich). */
 export function setupMarkdownToolbars() {
+  setupEmojiPickers();
   document.querySelectorAll<HTMLElement>('[data-md-toolbar]').forEach((toolbar) => {
     if (toolbar.dataset.bound === 'true') return;
     toolbar.dataset.bound = 'true';

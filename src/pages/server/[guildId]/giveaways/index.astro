@@ -3,7 +3,7 @@ import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import Badge from '../../../../components/Badge.astro';
 import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
 import pool from '../../../../lib/db';
-import { callGuildAction } from '../../../../lib/botApi';
+import { callGuildAction, getServerEmojis } from '../../../../lib/botApi';
 import { intlLocale } from '../../../../i18n';
 import type { GuildChannel } from '../../../../lib/channels';
 
@@ -71,7 +71,7 @@ const botInfoPromise = (async () => {
   }
 })();
 
-const [settings, premium, botResult] = await Promise.all([settingsPromise, premiumPromise, botInfoPromise]);
+const [settings, premium, botResult, emojis] = await Promise.all([settingsPromise, premiumPromise, botInfoPromise, getServerEmojis(Astro, guildId!)]);
 
 if (!settings) {
   return Astro.redirect('/server');
@@ -141,7 +141,7 @@ const labelClass = 'block text-xs font-medium text-slate-300 mb-1.5';
 
         <div class="md:col-span-2">
           <label class={labelClass} for="gw-description">{t('giveaways.description_label')}</label>
-          <MarkdownToolbar target="gw-description" />
+          <MarkdownToolbar target="gw-description" emojis={emojis} />
           <textarea id="gw-description" name="description" rows="4" maxlength={limits.max_description} placeholder={t('giveaways.description_placeholder')} class={inputClass}></textarea>
           <p class="text-xs text-slate-400 mt-2 mb-1">{t('boost.preview_label')}</p>
           <p class="text-sm text-slate-400 italic" id="gw-description-preview">—</p>
@@ -197,8 +197,8 @@ const labelClass = 'block text-xs font-medium text-slate-300 mb-1.5';
       ) : (
         <div class="space-y-3">
           {active.map((g) => (
-            <div class="flex items-center gap-4 p-3 rounded-lg border border-slate-800" data-giveaway>
-              <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 rounded-lg border border-slate-800" data-giveaway>
+              <div class="min-w-48 flex-1">
                 <p class="font-medium text-white truncate">🎉 {g.prize}</p>
                 <p class="text-sm text-slate-400">
                   {g.channel_name ? `#${g.channel_name}` : '–'} · {t('giveaways.ends')} {formatDate(g.end_time)}
@@ -207,9 +207,9 @@ const labelClass = 'block text-xs font-medium text-slate-300 mb-1.5';
                   {t('giveaways.participants')}: {g.participant_count} · {t('giveaways.winners')}: {g.winners_count}
                 </p>
               </div>
-              <div class="flex-shrink-0 text-right">
-                <a href={g.message_url} target="_blank" rel="noopener noreferrer" class="block text-xs font-medium text-primary-400 hover:underline">{t('giveaways.open_in_discord')}</a>
-                <button type="button" data-cancel-giveaway={g.id} class="block mt-1 text-xs font-medium text-red-400 hover:underline ml-auto">{t('giveaways.cancel_btn')}</button>
+              <div class="row-actions ml-auto flex-shrink-0 sm:flex-col sm:items-end">
+                <a href={g.message_url} target="_blank" rel="noopener noreferrer" class="row-action row-action-primary">{t('giveaways.open_in_discord')}</a>
+                <button type="button" data-cancel-giveaway={g.id} class="row-action row-action-danger">{t('giveaways.cancel_btn')}</button>
               </div>
             </div>
           ))}

@@ -166,14 +166,15 @@ const pageConfig = { guildId, i18n };
           <div class="flex items-center gap-4 p-3 rounded-lg border border-slate-800" data-search-value={`${ban.username} ${ban.user_id}`.toLowerCase()}>
             <img src={ban.avatar_url || avatarFallback(ban.user_id)} alt="" class="w-10 h-10 rounded-full flex-shrink-0" />
             <div class="min-w-0 flex-1">
+              <!-- Name hat Vorrang, die ID bekommt den restlichen Platz -->
               <div class="flex items-center gap-2">
-                <span class="font-medium text-white truncate">{ban.username}</span>
-                <span class="text-xs text-slate-400 font-mono">{ban.user_id}</span>
+                <span class="font-medium text-white truncate shrink-0 max-w-full">{ban.username}</span>
+                <span class="text-xs text-slate-400 font-mono truncate min-w-0">{ban.user_id}</span>
               </div>
               <p class="text-sm text-slate-400 truncate">{ban.reason || t('moderation.no_reason')}</p>
             </div>
-            <div class="flex-shrink-0 text-right">
-              <button type="button" data-unban={ban.user_id} class="text-xs font-medium text-primary-400 hover:underline">{t('moderation.unban_btn')}</button>
+            <div class="row-actions flex-shrink-0">
+              <button type="button" data-unban={ban.user_id} class="row-action row-action-primary">{t('moderation.unban_btn')}</button>
             </div>
           </div>
         ))}
@@ -210,14 +211,15 @@ const pageConfig = { guildId, i18n };
           <div class="flex items-center gap-4 p-3 rounded-lg border border-slate-800" data-search-value={`${to.username} ${to.user_id}`.toLowerCase()}>
             <img src={to.avatar_url || avatarFallback(to.user_id)} alt="" class="w-10 h-10 rounded-full flex-shrink-0" />
             <div class="min-w-0 flex-1">
+              <!-- Name hat Vorrang, die ID bekommt den restlichen Platz -->
               <div class="flex items-center gap-2">
-                <span class="font-medium text-white truncate">{to.username}</span>
-                <span class="text-xs text-slate-400 font-mono">{to.user_id}</span>
+                <span class="font-medium text-white truncate shrink-0 max-w-full">{to.username}</span>
+                <span class="text-xs text-slate-400 font-mono truncate min-w-0">{to.user_id}</span>
               </div>
             </div>
-            <div class="flex-shrink-0 text-right">
+            <div class="flex-shrink-0 flex flex-col items-end gap-1">
               <Badge variant="warning">{formatRemaining(to.until)}</Badge>
-              <button type="button" data-remove-timeout={to.user_id} class="block mt-1 text-xs font-medium text-primary-400 hover:underline ml-auto">{t('moderation.remove_timeout_btn')}</button>
+              <button type="button" data-remove-timeout={to.user_id} class="-mr-1.5 row-action row-action-primary">{t('moderation.remove_timeout_btn')}</button>
             </div>
           </div>
         ))}
@@ -288,14 +290,14 @@ const pageConfig = { guildId, i18n };
                       </p>
                     </div>
                     {warnings!.can_remove && (
-                      <button type="button" data-remove-warning={w.id} class="flex-shrink-0 text-xs font-medium text-primary-400 hover:underline">{t('moderation.remove_warning_btn')}</button>
+                      <button type="button" data-remove-warning={w.id} class="flex-shrink-0 -mr-1.5 -mt-1.5 row-action row-action-primary">{t('moderation.remove_warning_btn')}</button>
                     )}
                   </li>
                 ))}
               </ul>
               {warnings!.can_clear && (
-                <div class="pt-3 border-t border-slate-800 text-right">
-                  <button type="button" data-clear-warnings={m.user_id} class="text-xs font-medium text-red-400 hover:underline">{t('moderation.clear_warnings_btn')}</button>
+                <div class="pt-2 -mr-1.5 border-t border-slate-800 text-right">
+                  <button type="button" data-clear-warnings={m.user_id} class="row-action row-action-danger">{t('moderation.clear_warnings_btn')}</button>
                 </div>
               )}
             </div>

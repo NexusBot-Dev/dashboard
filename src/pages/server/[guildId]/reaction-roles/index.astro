@@ -149,10 +149,10 @@ const i18n = {
                 {msg.display_mode === 'dropdown' ? t('reaction_roles.display_mode_dropdown_option') : t('reaction_roles.display_mode_reaction_option')}
               </Badge>
             </div>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <button type="button" data-edit-message={msg.message_id} disabled={!botOnline} class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline disabled:opacity-50">{t('common.edit')}</button>
-              <button type="button" data-add-entry-to={msg.message_id} data-channel-id={msg.channel_id} disabled={!botOnline} class="text-xs font-medium text-primary-400 hover:underline disabled:opacity-50">+ {t('reaction_roles.add_entry_btn')}</button>
-              <button type="button" data-delete-message={msg.message_id} data-channel-id={msg.channel_id} disabled={!botOnline} class="text-xs font-medium text-red-400 hover:underline disabled:opacity-50">{t('reaction_roles.delete_message_btn')}</button>
+            <div class="row-actions -ml-2.5">
+              <button type="button" data-edit-message={msg.message_id} disabled={!botOnline} class="row-action">{t('common.edit')}</button>
+              <button type="button" data-add-entry-to={msg.message_id} data-channel-id={msg.channel_id} disabled={!botOnline} class="row-action row-action-primary">+ {t('reaction_roles.add_entry_btn')}</button>
+              <button type="button" data-delete-message={msg.message_id} data-channel-id={msg.channel_id} disabled={!botOnline} class="row-action row-action-danger">{t('reaction_roles.delete_message_btn')}</button>
             </div>
           </div>
           <div class="mb-2">
@@ -173,7 +173,7 @@ const i18n = {
                 <Badge variant={entry.mode === 'unique' ? 'primary' : 'neutral'}>
                   {entry.mode === 'unique' ? t('reaction_roles.unique_group_badge', { group: groups.find((g) => g.id === entry.group_id)?.name ?? '?' }) : t('reaction_roles.toggle_option')}
                 </Badge>
-                <button type="button" data-remove-entry={entry.id} data-message-id={msg.message_id} data-channel-id={msg.channel_id} disabled={!botOnline} class="text-xs font-medium text-red-400 hover:underline flex-shrink-0 disabled:opacity-50">{t('common.remove')}</button>
+                <button type="button" data-remove-entry={entry.id} data-message-id={msg.message_id} data-channel-id={msg.channel_id} disabled={!botOnline} class="ml-auto row-action row-action-danger flex-shrink-0">{t('common.remove')}</button>
               </div>
             ))}
           </div>
@@ -201,7 +201,7 @@ const i18n = {
       <div class="mb-4">
         <label for="new-msg-desc" class="block text-xs font-medium text-slate-300 mb-1.5">{t('reaction_roles.description_label')}</label>
 
-        <MarkdownToolbar target="new-msg-desc" />
+        <MarkdownToolbar target="new-msg-desc" emojis={customEmojis} />
 
         <textarea id="new-msg-desc" rows="2" maxlength="4000" placeholder={t('reaction_roles.description_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"></textarea>
 

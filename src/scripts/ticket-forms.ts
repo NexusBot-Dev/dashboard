@@ -4,6 +4,7 @@
 // gehen durch renderDiscordMarkdown, das HTML vorher escaped.
 import { renderDiscordMarkdown } from '../lib/discordMarkdown';
 import { byId, type DashboardApi } from './dashboard-api';
+import { setupMarkdownToolbars } from './markdown-toolbar';
 import { watchForm } from './unsaved-changes';
 import { reloadWithToast, toastError, toastSaved } from './toast';
 
@@ -225,6 +226,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
   const titleInput = byId<HTMLInputElement>('form-title-input')!;
   const fieldsLabel = byId('form-fields-label')!;
   const fieldsBox = byId('form-fields')!;
+  const toolbarTemplate = byId<HTMLTemplateElement>('form-text-toolbar')!;
   const addFieldBtn = byId<HTMLButtonElement>('add-field-btn')!;
   const preview = byId('form-preview')!;
   const saveBtn = byId<HTMLButtonElement>('save-form-btn')!;
@@ -385,7 +387,12 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
       area.maxLength = limits.text;
       area.value = field.description ?? '';
       area.addEventListener('input', () => { field.description = area.value; updatePreview(); });
-      card.append(labelled(i18n.infoTextLabel, area));
+      const block = labelled(i18n.infoTextLabel, area);
+      const toolbar = toolbarTemplate.content.cloneNode(true) as DocumentFragment;
+      toolbar.querySelector<HTMLElement>('[data-md-toolbar]')!.dataset.mdToolbar = area.id;
+      toolbar.querySelector<HTMLElement>('[data-emoji-picker]')!.dataset.emojiPicker = area.id;
+      area.before(toolbar);
+      card.append(block);
       return card;
     }
 
@@ -438,6 +445,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
 
   function renderFields() {
     fieldsBox.replaceChildren(...form.fields.map(renderField));
+    setupMarkdownToolbars();   // Leisten über neu gebauten Textblöcken
     fieldsLabel.textContent = fill(i18n.fieldsLabelTemplate, { count: form.fields.length, max: limits.fields });
     addFieldBtn.disabled = form.fields.length >= limits.fields;
     updatePreview();

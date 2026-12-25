@@ -907,7 +907,8 @@
   },
   "emoji_picker": {
     "open": "Elegir emoji",
-    "server_emojis": "Emojis del servidor"
+    "server_emojis": "Emojis del servidor",
+    "too_long": "El emoji ya no cabe: {max} caracteres como máximo."
   },
   "greeting_style": {
     "title": "Apariencia",

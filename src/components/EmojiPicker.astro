@@ -20,6 +20,7 @@ const t = Astro.locals.t;
 const config = {
   lang: Astro.locals.lang,
   serverCategory: t('emoji_picker.server_emojis'),
+  tooLong: t('emoji_picker.too_long'),   // enthält {max}
   serverEmojis: serverEmojis.map((e) => ({ name: e.name, url: e.url, code: customEmojiCode(e) })),
 };
 ---

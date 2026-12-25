@@ -217,10 +217,10 @@ function setupNewMessage(api: DashboardApi, i18n: I18n) {
           <span class="text-xs text-slate-400 font-mono" data-message-id-label></span>
           <span class="${BADGE_BASE} ${modeBadgeClass}">${modeLabel}</span>
         </div>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <button type="button" data-edit-message class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline">${i18n.editBtn}</button>
-          <button type="button" data-add-entry-to class="text-xs font-medium text-primary-400 hover:underline">+ ${i18n.addEntryBtn}</button>
-          <button type="button" data-delete-message class="text-xs font-medium text-red-400 hover:underline">${i18n.deleteMessageBtn}</button>
+        <div class="row-actions -ml-2.5">
+          <button type="button" data-edit-message class="row-action">${i18n.editBtn}</button>
+          <button type="button" data-add-entry-to class="row-action row-action-primary">+ ${i18n.addEntryBtn}</button>
+          <button type="button" data-delete-message class="row-action row-action-danger">${i18n.deleteMessageBtn}</button>
         </div>
       </div>
       <div class="mb-2">
@@ -356,7 +356,7 @@ function setupEntryForm(api: DashboardApi, i18n: I18n) {
             <span class="text-sm font-medium text-white truncate" data-role-name></span>
           </div>
           <span data-mode-label class="${BADGE_BASE} ${mode === 'unique' ? BADGE_PRIMARY : BADGE_NEUTRAL}"></span>
-          <button type="button" data-remove-entry class="text-xs font-medium text-red-400 hover:underline flex-shrink-0">${i18n.remove}</button>
+          <button type="button" data-remove-entry class="ml-auto row-action row-action-danger flex-shrink-0">${i18n.remove}</button>
         `;
         row.querySelector<HTMLElement>('[data-entry-emoji]')!.append(emojiElement(emoji));
         row.querySelector<HTMLElement>('[data-role-name]')!.textContent = result.role_name;

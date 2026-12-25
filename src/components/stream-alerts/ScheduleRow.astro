@@ -29,7 +29,7 @@ const sources = entry ? scheduleImageOptions(entry, premium) : SCHEDULE_IMAGE_SO
     <p class:list={['text-xs text-amber-400', { hidden: !error }]} data-field="error">{error}</p>
   </div>
   <button type="button" data-schedule-custom disabled={!botOnline}
-    class:list={['text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline disabled:opacity-50 disabled:no-underline', { hidden: !entry || !scheduleCustomEditable(entry) }]}>
+    class:list={['row-action', { hidden: !entry || !scheduleCustomEditable(entry) }]}>
     {texts.customButton}
   </button>
   <select data-schedule-image data-initial={entry?.image_source ?? ''} aria-label={imageLabel} disabled={!botOnline}

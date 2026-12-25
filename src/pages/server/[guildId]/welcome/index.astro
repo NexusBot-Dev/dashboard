@@ -10,7 +10,7 @@ import Tabs from '../../../../components/Tabs.astro';
 import MessageListEditor from '../../../../components/MessageListEditor.astro';
 import GreetingStyle, { type GreetingKind, type GreetingStyleValue } from '../../../../components/GreetingStyle.astro';
 import pool from '../../../../lib/db';
-import { callGuildAction } from '../../../../lib/botApi';
+import { callGuildAction, getServerEmojis } from '../../../../lib/botApi';
 import { renderPreview } from '../../../../lib/discordMarkdown';
 import { intlLocale } from '../../../../i18n';
 import type { GuildChannel } from '../../../../lib/channels';
@@ -78,7 +78,9 @@ const stylesPromise = (async () => {
   }
 })();
 
-const [settings, premium, botResult, autoRolesResult, styles] = await Promise.all([getGuildSettings(guildId!), getPremiumInfo(guildId!), botInfoPromise, autoRolesPromise, stylesPromise]);
+const [settings, premium, botResult, autoRolesResult, styles, emojis] = await Promise.all([
+  getGuildSettings(guildId!), getPremiumInfo(guildId!), botInfoPromise, autoRolesPromise, stylesPromise, getServerEmojis(Astro, guildId!),
+]);
 
 if (!settings) {
   return Astro.redirect('/server');
@@ -211,7 +213,7 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
       <MessageListEditor
         module="welcome" textKey="welcome"
         messages={welcomeList.messages} limitFree={welcomeList.limit_free} limitPremium={welcomeList.limit_premium}
-        premiumActive={premiumActive} botOnline={botOnline}
+        premiumActive={premiumActive} botOnline={botOnline} emojis={emojis}
         defaultMessage={t('welcome.default_welcome_message')} previewVars={welcomeVars}
       />
     </div>
@@ -332,7 +334,7 @@ const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-4
       <MessageListEditor
         module="boosts" textKey="boost"
         messages={boostList.messages} limitFree={boostList.limit_free} limitPremium={boostList.limit_premium}
-        premiumActive={premiumActive} botOnline={botOnline}
+        premiumActive={premiumActive} botOnline={botOnline} emojis={emojis}
         defaultMessage={t('boost.default_message')} previewVars={boostVars} rows={3}
       />
     </div>

@@ -11,7 +11,6 @@ import {
 } from '../../lib/streamSchedule';
 import { renderPreview } from '../../lib/discordMarkdown';
 import { UPLOADS_OFF, uploadsRowText, type UploadSettings, type UploadTexts } from '../../lib/streamUploads';
-import { setupEmojiPickers } from '../emoji-picker';
 import { setupMarkdownToolbars } from '../markdown-toolbar';
 import { isSwitchOn, setSwitch } from '../switch';
 import { setupTabs } from '../tabs';
@@ -932,7 +931,6 @@ function setupStreamAlertsPage() {
   setupSchedule(api, config);
   setupScheduleCustom(api, config);
   setupMarkdownToolbars();
-  setupEmojiPickers();
   setupCharCounts();
 }
 

@@ -24,30 +24,28 @@ const id = embed ? String(embed.id) : '';
 const searchValue = embed
   ? [embed.name, previewText(embed.title, names, labels), previewText(embed.description, names, labels), channelLabel].join(' ').toLowerCase()
   : '';
-const LINK = 'text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline';
 ---
 
 <div class="rounded-lg border border-slate-800 p-4" data-embed-row={id} data-title={embed?.title ?? ''} data-description={embed?.description ?? ''} data-channel-id={embed?.channel_id ?? ''} data-search-value={searchValue}>
-  <div class="flex items-start justify-between gap-4">
-    <div class="min-w-0 flex-1">
-      <div class="flex items-center gap-2 mb-1">
-        <span class="font-semibold text-white" data-field="name">{embed?.name}</span>
-        <span class="text-xs text-slate-400" data-field="channel">{channelLabel}</span>
+  <div class="min-w-0">
+    <div class="flex items-center gap-2 mb-1">
+      <span class="font-semibold text-white" data-field="name">{embed?.name}</span>
+      <span class="text-xs text-slate-400" data-field="channel">{channelLabel}</span>
+    </div>
+    <p class="text-sm font-medium text-slate-300" data-field="title">{embed && <EmojiText parts={previewParts(embed.title, names, labels)} />}</p>
+    <p class="text-sm text-slate-400 line-clamp-2" data-field="description">{embed && <EmojiText parts={previewParts(embed.description, names, labels)} />}</p>
+    {scheduledLabel && (
+      <div class="mt-1.5 flex flex-wrap items-center gap-x-4" data-schedule-badge>
+        <Badge variant="warning">{scheduledLabel}</Badge>
+        <button type="button" data-unschedule={id} class="-ml-2.5 row-action row-action-danger">{t('embeds.remove_schedule_btn')}</button>
       </div>
-      <p class="text-sm font-medium text-slate-300" data-field="title">{embed && <EmojiText parts={previewParts(embed.title, names, labels)} />}</p>
-      <p class="text-sm text-slate-400 line-clamp-2" data-field="description">{embed && <EmojiText parts={previewParts(embed.description, names, labels)} />}</p>
-      {scheduledLabel && (
-        <p class="mt-1.5 text-xs" data-schedule-badge>
-          <Badge variant="warning">{scheduledLabel}</Badge>
-          <button type="button" data-unschedule={id} class="ml-2 text-xs text-red-400 hover:underline">{t('embeds.remove_schedule_btn')}</button>
-        </p>
-      )}
-    </div>
-    <div class="flex flex-col items-end gap-1.5 flex-shrink-0 text-right">
-      <button type="button" data-post-now={id} class="text-xs font-medium text-primary-400 hover:underline">{t('embeds.post_now_btn')}</button>
-      <button type="button" data-schedule-btn={id} class={LINK}>{t('embeds.schedule_btn')} {!premiumActive && '🔒'}</button>
-      <button type="button" data-edit-embed={id} class={LINK}>{t('common.edit')}</button>
-      <button type="button" data-remove-embed={id} class="text-xs font-medium text-red-400 hover:underline">{t('common.delete')}</button>
-    </div>
+    )}
+  </div>
+  <!-- „Löschen“ steht ganz rechts, weg von „Bearbeiten“ -->
+  <div class="row-actions mt-2 -ml-2.5">
+    <button type="button" data-post-now={id} class="row-action row-action-primary">{t('embeds.post_now_btn')}</button>
+    <button type="button" data-schedule-btn={id} class="row-action">{t('embeds.schedule_btn')} {!premiumActive && '🔒'}</button>
+    <button type="button" data-edit-embed={id} class="row-action">{t('common.edit')}</button>
+    <button type="button" data-remove-embed={id} class="row-action row-action-danger ml-auto">{t('common.delete')}</button>
   </div>
 </div>

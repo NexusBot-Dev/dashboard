@@ -80,11 +80,11 @@ function setupEditor(root: HTMLElement, api: DashboardApi) {
     row.className = 'rounded-lg border border-slate-800 p-4';
     row.dataset.messageRow = id;
     row.innerHTML = `
-      <div class="flex items-start justify-between gap-4">
-        <p class="text-sm text-slate-300 flex-1" data-message-text></p>
-        <div class="flex items-center gap-3 flex-shrink-0">
-          <button type="button" data-edit-message class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline">${i18n.edit}</button>
-          <button type="button" data-remove-message class="text-xs font-medium text-red-400 hover:underline">${i18n.delete}</button>
+      <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+        <p class="text-sm text-slate-300 flex-1 min-w-48 break-words" data-message-text></p>
+        <div class="row-actions ml-auto flex-shrink-0">
+          <button type="button" data-edit-message class="row-action">${i18n.edit}</button>
+          <button type="button" data-remove-message class="row-action row-action-danger">${i18n.delete}</button>
         </div>
       </div>
       <div class="mt-3 pt-3 border-t border-slate-800/60">

@@ -22,9 +22,11 @@ async function openEntryForm(page: Page, messageId: string) {
   await expect(entryForm(page)).toBeVisible();
 }
 
-const pickerToggle = (page: Page) => page.locator('[data-emoji-picker-toggle]');
-const pickerPopover = (page: Page) => page.locator('[data-emoji-picker-popover]');
-const pickerPreview = (page: Page) => page.locator('[data-emoji-picker-preview]');
+// Emoji-Auswahl der Zuordnung — die Markdown-Leiste der Nachricht hat eine eigene (markdown-toolbar.spec.ts)
+const picker = (page: Page) => page.locator('[data-emoji-picker="entry-emoji-input"]');
+const pickerToggle = (page: Page) => picker(page).locator('[data-emoji-picker-toggle]');
+const pickerPopover = (page: Page) => picker(page).locator('[data-emoji-picker-popover]');
+const pickerPreview = (page: Page) => picker(page).locator('[data-emoji-picker-preview]');
 const pickerSearch = (page: Page) => page.getByRole('combobox', { name: 'Suchen' });
 // Name eines Emoji-Buttons im Picker: „😀, grinsendes Gesicht, grinsendes_gesicht“
 const pickerEmoji = (page: Page, label: string) =>
@@ -180,7 +182,7 @@ test.describe('Emoji-Auswahl', () => {
       await page.setViewportSize(viewport);
       await openPicker(page);
       await expect(page.getByRole('menuitem').first()).toBeVisible();
-      const check = () => page.locator('[data-emoji-picker-popover]').evaluate((el) => {
+      const check = () => pickerPopover(page).evaluate((el) => {
         const r = el.getBoundingClientRect();
         const points = [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]];
         return {

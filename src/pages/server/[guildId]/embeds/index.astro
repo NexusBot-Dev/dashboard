@@ -4,7 +4,7 @@ import Badge from '../../../../components/Badge.astro';
 import EmbedRow from '../../../../components/EmbedRow.astro';
 import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
 import pool from '../../../../lib/db';
-import { callGuildAction } from '../../../../lib/botApi';
+import { callGuildAction, getServerEmojis } from '../../../../lib/botApi';
 import { intlLocale } from '../../../../i18n';
 import type { GuildChannel } from '../../../../lib/channels';
 import type { MentionLabels, MentionNames } from '../../../../lib/mentions';
@@ -49,7 +49,7 @@ const botInfoPromise = (async () => {
 })();
 
 // DB-Query und Bot-Calls laufen ab hier gleichzeitig statt nacheinander.
-const [settings, botResult] = await Promise.all([settingsPromise, botInfoPromise]);
+const [settings, botResult, emojis] = await Promise.all([settingsPromise, botInfoPromise, getServerEmojis(Astro, guildId!)]);
 
 if (!settings) {
   return Astro.redirect('/server');
@@ -195,10 +195,9 @@ const i18n = {
         <input type="text" id="embed-title-input" maxlength="256" placeholder={t('embeds.title_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
       </div>
 
-      <MarkdownToolbar target="embed-description-input" />
-
       <div class="mb-3">
         <label for="embed-description-input" class="block text-xs font-medium text-slate-300 mb-1.5">{t('embeds.content_label')}</label>
+        <MarkdownToolbar target="embed-description-input" emojis={emojis} />
         <textarea id="embed-description-input" rows="4" maxlength="4000" placeholder={t('embeds.content_placeholder')} class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"></textarea>
       </div>
 

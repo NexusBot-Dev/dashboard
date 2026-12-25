@@ -332,7 +332,7 @@ test.describe('Seite & Tabs', () => {
   test('Sidebar hat einen Eintrag „Welcome & Boosts“ und keinen eigenen für Boosts', async ({ page }) => {
     await page.goto(guildPath('settings/'));
     const sidebar = page.locator('aside');
-    await expect(sidebar.locator(`a[href="/server/${GUILD_ID}/welcome/"]`)).toHaveText(t('nav.module_welcome'));
+    await expect(sidebar.locator(`a[href="/server/${GUILD_ID}/welcome/"]`)).toContainText(t('nav.module_welcome'));
     await expect(sidebar.locator(`a[href*="boosts"]`)).toHaveCount(0);
   });
 

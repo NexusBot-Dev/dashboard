@@ -8,7 +8,7 @@ import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
 import EmojiText from '../../../../components/EmojiText.astro';
 import { plainEmojiText } from '../../../../lib/emoji';
 import pool from '../../../../lib/db';
-import { callGuildAction } from '../../../../lib/botApi';
+import { callGuildAction, getServerEmojis } from '../../../../lib/botApi';
 import type { GuildChannel } from '../../../../lib/channels';
 
 const { guildId } = Astro.params;
@@ -75,8 +75,8 @@ async function loadPanels(): Promise<PanelsResult | null> {
   }
 }
 
-const [guildRow, botData, formsResult, panelsResult] = await Promise.all([
-  getGuildRow(guildId!), loadBotData(), loadForms(), loadPanels(),
+const [guildRow, botData, formsResult, panelsResult, emojis] = await Promise.all([
+  getGuildRow(guildId!), loadBotData(), loadForms(), loadPanels(), getServerEmojis(Astro, guildId!),
 ]);
 
 if (!guildRow) {
@@ -275,7 +275,7 @@ const i18n = {
                 href={`https://discord.com/channels/${guildId}/${ticket.channel_id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline flex-shrink-0"
+                class="row-action flex-shrink-0"
               >
                 {t('tickets.open_ticket_link')}
               </a>
@@ -315,9 +315,9 @@ const i18n = {
                   <span class="text-sm font-medium text-white"><EmojiText text={panel.name} /></span>
                   <span class="ml-2 text-xs text-slate-400">{panel.mode === 'dropdown' ? t('tickets.panel_mode_dropdown') : t('tickets.panel_mode_buttons')}</span>
                 </div>
-                <div class="flex items-center gap-3 flex-shrink-0">
-                  <button type="button" data-edit-panel={panel.id} disabled={!panelsAvailable} class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline disabled:opacity-50">{t('common.edit')}</button>
-                  <button type="button" data-remove-panel={panel.id} disabled={!panelsAvailable} class="text-xs font-medium text-red-400 hover:underline disabled:opacity-50">{t('common.delete')}</button>
+                <div class="row-actions ml-auto flex-shrink-0">
+                  <button type="button" data-edit-panel={panel.id} disabled={!panelsAvailable} class="row-action">{t('common.edit')}</button>
+                  <button type="button" data-remove-panel={panel.id} disabled={!panelsAvailable} class="row-action row-action-danger">{t('common.delete')}</button>
                 </div>
               </div>
               <p class="mt-1 text-xs" data-panel-status>
@@ -376,7 +376,7 @@ const i18n = {
 
           <div class="mb-4">
             <label for="tickets-textarea" class={labelClass}>{t('tickets.description_label')}</label>
-            <MarkdownToolbar target="tickets-textarea" />
+            <MarkdownToolbar target="tickets-textarea" emojis={emojis} />
             <textarea id="tickets-textarea" rows="4" maxlength={panelTextLimits.description} placeholder={t('tickets.description_placeholder')} class={`${inputClass} resize-none`}></textarea>
             <div class="mt-3 rounded-lg bg-slate-800/50 p-3">
               <p class="text-xs text-slate-400 mb-1">{t('tickets.live_preview_label')}</p>
@@ -431,9 +431,9 @@ const i18n = {
             <div class="p-3 rounded-lg border border-slate-800" data-category-row={cat.id} data-category-name={cat.name} data-role-ids={JSON.stringify(cat.role_ids)}>
               <div class="flex items-center justify-between gap-4">
                 <span class="text-sm font-medium text-white"><EmojiText text={cat.name} /></span>
-                <div class="flex items-center gap-3 flex-shrink-0">
-                  <button type="button" data-edit-category={cat.id} disabled={!botOnline} class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline disabled:opacity-50">{t('common.edit')}</button>
-                  <button type="button" data-remove-category={cat.id} disabled={!botOnline} class="text-xs font-medium text-red-400 hover:underline disabled:opacity-50">{t('common.delete')}</button>
+                <div class="row-actions ml-auto flex-shrink-0">
+                  <button type="button" data-edit-category={cat.id} disabled={!botOnline} class="row-action">{t('common.edit')}</button>
+                  <button type="button" data-remove-category={cat.id} disabled={!botOnline} class="row-action row-action-danger">{t('common.delete')}</button>
                 </div>
               </div>
               <p class="mt-1 text-xs text-slate-400">
@@ -523,9 +523,9 @@ const i18n = {
                   <span class="text-sm font-medium text-white"><EmojiText text={form.name} /></span>
                   <span class="ml-2 text-xs text-slate-400">{form.field_count === 1 ? t('tickets.forms.field_one') : t('tickets.forms.field_many', { count: form.field_count })}</span>
                 </div>
-                <div class="flex items-center gap-3 flex-shrink-0">
-                  <button type="button" data-edit-form={form.id} disabled={!formsAvailable} class="text-xs font-medium text-slate-400 hover:text-primary-400 hover:underline disabled:opacity-50">{t('common.edit')}</button>
-                  <button type="button" data-remove-form={form.id} disabled={!formsAvailable} class="text-xs font-medium text-red-400 hover:underline disabled:opacity-50">{t('common.delete')}</button>
+                <div class="row-actions ml-auto flex-shrink-0">
+                  <button type="button" data-edit-form={form.id} disabled={!formsAvailable} class="row-action">{t('common.edit')}</button>
+                  <button type="button" data-remove-form={form.id} disabled={!formsAvailable} class="row-action row-action-danger">{t('common.delete')}</button>
                 </div>
               </div>
               <p class="mt-1 text-xs text-slate-400">
@@ -554,6 +554,8 @@ const i18n = {
               </div>
               <p id="form-fields-label" class={labelClass}></p>
               <div id="form-fields" class="space-y-3 mb-3"></div>
+              <!-- Vorlage für die Leiste über Textblöcken: Die baut das Skript (src/scripts/ticket-forms.ts) -->
+              <template id="form-text-toolbar"><MarkdownToolbar target="" emojis={emojis} /></template>
               <button id="add-field-btn" type="button" class="px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-700 text-slate-300 hover:text-white hover:border-slate-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
                 {t('tickets.forms.add_field')}
               </button>

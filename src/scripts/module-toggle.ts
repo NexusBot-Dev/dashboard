@@ -12,6 +12,17 @@ interface ModuleToggleConfig {
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/** Punkt in der Sidebar (src/components/Sidebar.astro) nachziehen: an, sobald ein Modul der Seite an ist */
+function updateSidebar(moduleKey: string, enabled: boolean) {
+  document.querySelectorAll<HTMLElement>('[data-nav-modules]').forEach((dot) => {
+    const modules = JSON.parse(dot.dataset.navModules!) as Record<string, boolean>;
+    if (!(moduleKey in modules)) return;
+    modules[moduleKey] = enabled;
+    dot.dataset.navModules = JSON.stringify(modules);
+    dot.dataset.on = String(Object.values(modules).some(Boolean));
+  });
+}
+
 function setupToggle(root: HTMLElement) {
   if (root.dataset.bound === 'true') return;
   root.dataset.bound = 'true';
@@ -37,6 +48,7 @@ function setupToggle(root: HTMLElement) {
     toggle.disabled = enableBtn.disabled = true;
     try {
       await api.callModuleAction('modules', 'toggle', { changes: { [moduleKey]: enabled } });
+      updateSidebar(moduleKey, enabled);
       root.dispatchEvent(new Event(enabled ? 'module-on' : 'module-off'));
     } catch (err) {
       show(before);

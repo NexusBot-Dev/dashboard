@@ -22,7 +22,7 @@ const inputClass = 'w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate
 <div data-escalation-step class="rounded-lg border border-slate-800 bg-slate-950/40 p-3">
   <div class="flex items-center justify-between mb-2">
     <p class="text-xs font-semibold text-slate-300" data-step-number>{t('automod.escalation_step', { n: number })}</p>
-    <button type="button" data-step-remove class="text-xs font-medium text-red-400 hover:underline">{t('automod.escalation_remove')}</button>
+    <button type="button" data-step-remove class="row-action row-action-danger">{t('automod.escalation_remove')}</button>
   </div>
   <div class="grid gap-3 grid-cols-2 sm:grid-cols-4">
     <label>

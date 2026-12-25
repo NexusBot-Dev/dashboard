@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login, resetBot, guildPath } from './support/helpers';
 import { GUILD_ID } from './support/env.mjs';
+import { defaultBotData } from './support/fixtures.mjs';
 
 // Serverwechsel oben links (src/components/TopHeader.astro, Verhalten: src/scripts/top-header.ts):
 // öffnet per Klick, schließt bei Klick daneben und mit Escape — auch nach Seitenwechseln ohne Neuladen.
@@ -39,4 +40,16 @@ test('nach Seitenwechseln ohne Neuladen genauso (kein doppelter Klick-Handler)',
     await page.waitForURL(`**/server/${GUILD_ID}/${sub}`);
     await opensAndCloses(page);
   }
+});
+
+test('Bot offline: Name und Icon des Servers kommen von Discord statt „Server 1000…“', async ({ page }) => {
+  await resetBot(Object.fromEntries(Object.keys(defaultBotData).map((key) => [key, { status: 503, error: 'offline' }])));
+  for (const sub of ['levels/', 'welcome/', 'reaction-roles/', 'automod/', 'tickets/', 'stream-alerts/', 'giveaways/', 'embeds/', 'moderation/', 'settings/']) {
+    await page.goto(guildPath(sub), { waitUntil: 'domcontentloaded' });
+    // Name ohne das Icon davor: Dafür steht der erste Buchstabe da, solange noch Infos vom Bot im Zwischenspeicher sind
+    await expect(button(page).locator('span'), sub).toHaveText('Testserver');
+  }
+  await page.goto(guildPath(''));   // die Übersicht wird nicht zwischengespeichert
+  await expect(page.locator('main h1')).toHaveText('Testserver');
+  await expect(button(page).locator('img')).toHaveAttribute('src', `https://cdn.discordapp.com/icons/${GUILD_ID}/e2eicon.png`);
 });

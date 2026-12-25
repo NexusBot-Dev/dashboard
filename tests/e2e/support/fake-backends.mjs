@@ -110,7 +110,7 @@ const discord = http.createServer(async (req, res) => {
     if (token.startsWith(REVOKED_TOKEN_PREFIX)) return send(res, 401, { message: '401: Unauthorized', code: 0 });
     if (token.startsWith(UNREACHABLE_TOKEN_PREFIX)) return req.socket.destroy();
     return send(res, 200, [
-      { id: GUILD_ID, name: 'Testserver', icon: null, owner: true, permissions: OWNER_PERMS },
+      { id: GUILD_ID, name: 'Testserver', icon: 'e2eicon', owner: true, permissions: OWNER_PERMS },
       { id: FOREIGN_GUILD_ID, name: 'Fremder Server', icon: null, owner: false, permissions: '0' },
       { id: SECOND_GUILD_ID, name: 'Zweiter Server', icon: null, owner: true, permissions: OWNER_PERMS },
     ]);

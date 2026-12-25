@@ -1,5 +1,5 @@
 import { getCachedUserGuilds } from './guildsCache';
-import { hasManageAccess } from './guildAccess';
+import { guildIconUrl, hasManageAccess } from './guildAccess';
 import pool from './db';
 
 export interface ManageableGuild {
@@ -39,7 +39,7 @@ export async function getManageableGuilds(
     return {
       guildId: g.id,
       name: g.name,
-      iconUrl: g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png` : null,
+      iconUrl: guildIconUrl(g),
       botPresent,
       targetUrl: botPresent ? `/server/${g.id}/` : inviteUrl,
       isExternal: !botPresent,

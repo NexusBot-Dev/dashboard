@@ -23,8 +23,7 @@ async function getGuildSettings(id: string) {
 
 const settingsPromise = getGuildSettings(guildId!);
 
-let guildName = `Server ${guildId}`;
-let guildIconUrl: string | null = null;
+let { name: guildName, iconUrl: guildIconUrl } = Astro.locals.guild!;
 let channels: GuildChannel[] = [];
 let roles: { id: string; name: string }[] = [];
 let embeds: { id: number; name: string; title: string; description: string; channel_id: string | null; scheduled_at: string | null }[] = [];

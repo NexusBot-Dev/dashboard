@@ -2,7 +2,7 @@ import type { APIContext, MiddlewareNext } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
 import { clearSession, loadSession } from './lib/session';
 import { DiscordApiError } from './lib/oauth';
-import { isValidGuildId, userHasGuildAccess } from './lib/guildAccess';
+import { findManageableGuild, isValidGuildId } from './lib/guildAccess';
 import { jsonResponse } from './lib/jsonResponse';
 import { getLang, t as translate } from './i18n';
 import { apiErrorMessage } from './lib/apiErrors';
@@ -173,19 +173,20 @@ export const onRequest = defineMiddleware(async (context, next) => {
       if (isApiRoute) return jsonError(400, apiErrorMessage(context.locals.t, 'invalid_request'));
       return notFoundPage(next);
     }
-    let hasAccess: boolean;
+    let guild: App.GuildInfo | null;
     try {
-      hasAccess = await userHasGuildAccess(session.accessToken, guildId);
+      guild = await findManageableGuild(session.accessToken, guildId);
     } catch (err) {
       if (err instanceof DiscordApiError) return discordErrorResponse(err, context, isApiRoute);
       throw err;
     }
-    if (!hasAccess) {
+    if (!guild) {
       if (isApiRoute) return jsonError(403, apiErrorMessage(context.locals.t, 'forbidden'));
       return context.redirect('/server');
     }
     // Für die zweite Prüfung in den API-Endpunkten (isVerifiedGuild)
     context.locals.verifiedGuildId = guildId;
+    context.locals.guild = guild;
   }
 
   return next();

@@ -42,8 +42,7 @@ async function getPremiumInfo(id: string) {
 const settingsPromise = getGuildSettings(guildId!);
 const premiumPromise = getPremiumInfo(guildId!);
 
-let guildName = `Server ${guildId}`;
-let guildIconUrl: string | null = null;
+let { name: guildName, iconUrl: guildIconUrl } = Astro.locals.guild!;
 let active: Giveaway[] = [];
 let history: Giveaway[] = [];
 let channels: GuildChannel[] = [];

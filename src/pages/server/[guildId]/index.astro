@@ -74,8 +74,8 @@ const effectiveModules = parseModules(moduleStates);   // fehlende Module mit de
 const isEnabled = (key: string) => Boolean(effectiveModules[key]);
 const activeModules = MODULE_KEYS.filter(isEnabled).length;
 
-const guildName: string = overview?.name ?? `Server ${guildId}`;
-const guildIconUrl: string | null = overview?.icon_url ?? null;
+const guildName: string = overview?.name ?? Astro.locals.guild!.name;
+const guildIconUrl: string | null = overview ? overview.icon_url : Astro.locals.guild!.iconUrl;
 const online: boolean = overview?.online ?? false;
 const uptimeSince: Date | null = overview?.uptime_since ? new Date(overview.uptime_since) : null;
 const stats = overview?.stats ?? null;
@@ -193,8 +193,6 @@ const statusVariant: Record<string, 'success' | 'warning'> = { open: 'success', 
     </div>
   </div>
 
-  <VoteBox minutesLeft={voteMinutesLeft} />
-
   <!-- Kennzahlen -->
   <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
     {tiles.map((tile) => (
@@ -205,6 +203,8 @@ const statusVariant: Record<string, 'success' | 'warning'> = { open: 'success', 
       </a>
     ))}
   </div>
+
+  <VoteBox minutesLeft={voteMinutesLeft} />
 
   <!-- Tickets & Top Level -->
   {panelCount > 0 && (

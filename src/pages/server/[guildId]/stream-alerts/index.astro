@@ -21,8 +21,7 @@ const { guildId } = Astro.params;
 const moduleEnabled = (await getModuleStates(guildId!).catch(() => null))?.stream_alerts ?? false;
 const t = Astro.locals.t;
 
-let guildName = `Server ${guildId}`;
-let guildIconUrl: string | null = null;
+let { name: guildName, iconUrl: guildIconUrl } = Astro.locals.guild!;
 let channels: GuildChannel[] = [];
 let roles: { id: string; name: string }[] = [];
 let subscriptions: Record<string, Subscription[]> = { twitch: [], youtube: [], kick: [] };

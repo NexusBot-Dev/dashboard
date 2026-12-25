@@ -21,8 +21,7 @@ const moduleEnabled = (await getModuleStates(guildId!).catch(() => null))?.autom
 const t = Astro.locals.t;
 const lang = Astro.locals.lang;
 
-let guildName = `Server ${guildId}`;
-let guildIconUrl: string | null = null;
+let { name: guildName, iconUrl: guildIconUrl } = Astro.locals.guild!;
 let channels: GuildChannel[] = [];
 let roles: { id: string; name: string }[] = [];
 let status: {

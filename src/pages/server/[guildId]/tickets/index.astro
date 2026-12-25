@@ -93,8 +93,8 @@ const moduleEnabled = parseModules(moduleStates).tickets;
 const logChannelId: string | null = guildRow.ticket_log_channel_id ? String(guildRow.ticket_log_channel_id) : null;
 
 const botOnline = botData !== null;
-const guildName: string = botData?.info.name ?? `Server ${guildId}`;
-const guildIconUrl: string | null = botData?.info.icon_url ?? null;
+const guildName: string = botData?.info.name ?? Astro.locals.guild!.name;
+const guildIconUrl: string | null = botData ? botData.info.icon_url : Astro.locals.guild!.iconUrl;
 const channels: Channel[] = botData?.channelsResult.channels ?? [];
 const allRoles: Role[] = botData?.rolesResult.roles ?? [];
 const categories: Category[] = botData?.catResult.categories ?? [];

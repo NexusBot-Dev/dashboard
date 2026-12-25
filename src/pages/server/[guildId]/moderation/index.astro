@@ -11,8 +11,7 @@ const { guildId } = Astro.params;
 const t = Astro.locals.t;
 const lang = Astro.locals.lang;
 
-let guildName = `Server ${guildId}`;
-let guildIconUrl: string | null = null;
+let { name: guildName, iconUrl: guildIconUrl } = Astro.locals.guild!;
 // null = Liste konnte nicht geladen werden (z.B. fehlt dem Bot die Berechtigung „Mitglieder bannen“)
 let bans: { user_id: string; username: string; avatar_url: string | null; reason: string | null }[] | null = null;
 let timeouts: { user_id: string; username: string; avatar_url: string | null; until: string }[] | null = null;

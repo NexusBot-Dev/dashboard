@@ -15,8 +15,7 @@ const moduleEnabled = (await getModuleStates(guildId!).catch(() => null))?.level
 const t = Astro.locals.t;
 const lang = Astro.locals.lang;
 
-let guildName = `Server ${guildId}`;
-let guildIconUrl: string | null = null;
+let { name: guildName, iconUrl: guildIconUrl } = Astro.locals.guild!;
 let roles: { level: number; role_id: string; role_name: string; role_color: string }[] = [];
 let leaderboard: { user_id: string; username: string; avatar_url: string | null; xp: number; level: number }[] = [];
 let xpMin = 5;

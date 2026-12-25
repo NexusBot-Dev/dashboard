@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { login, resetBot, guildPath, dbQuery, t } from './support/helpers';
 import { USER_ID } from './support/env.mjs';
 
-// Vote-Kasten auf der Server-Übersicht zwischen Bot-Karte und Kennzahlen (src/components/VoteBox.astro).
+// Vote-Kasten auf der Server-Übersicht unter den Kennzahlen (src/components/VoteBox.astro).
 // Den Vote trägt der Bot ein (/webhooks/topgg → topgg_votes); das Dashboard zeigt dann bis zum nächsten
 // möglichen Vote einen Dank. × blendet die Bitte für 30 Tage aus, den Dank bis zum nächsten möglichen Vote.
 
@@ -37,17 +37,17 @@ test('ohne Vote: Bitte mit Link auf die Vote-Seite', async ({ page }) => {
   await expect(link).toHaveAttribute('rel', /noopener/);
 });
 
-test('steht zwischen Bot-Karte und Kennzahlen', async ({ page }) => {
+test('steht unter den Kennzahlen, vor Tickets und Top-Leveln', async ({ page }) => {
   await page.goto(PAGE);
   await expect(box(page)).toBeVisible();
   const order = await page.evaluate(() => {
     const vote = document.querySelector('[data-vote-box]')!;
-    const hero = document.querySelector('[data-module-status]')!.closest('.glass-panel')!;
     const tiles = document.querySelector('a[href$="/welcome/"].glass-panel')!;
+    const tickets = document.querySelector('main section.glass-panel h2')!;
     const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    return { afterHero: follows(hero, vote), beforeTiles: follows(vote, tiles) };
+    return { afterTiles: follows(tiles, vote), beforeTickets: follows(vote, tickets) };
   });
-  expect(order).toEqual({ afterHero: true, beforeTiles: true });
+  expect(order).toEqual({ afterTiles: true, beforeTickets: true });
 });
 
 test('mit Vote: Dank statt Bitte, mit Zeit bis zum nächsten Vote', async ({ page }) => {

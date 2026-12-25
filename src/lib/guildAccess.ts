@@ -17,10 +17,15 @@ export function hasManageAccess(guild: { owner?: boolean; permissions: string })
   return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
 }
 
-export async function userHasGuildAccess(accessToken: string, guildId: string): Promise<boolean> {
+export function guildIconUrl(guild: { id: string; icon: string | null }): string | null {
+  return guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png` : null;
+}
+
+/** Der Server, wenn der User ihn verwalten darf, sonst null */
+export async function findManageableGuild(accessToken: string, guildId: string): Promise<App.GuildInfo | null> {
   const guilds = await getCachedUserGuilds(accessToken, false, false);
   const guild = guilds.find((g: any) => g.id === guildId);
-  return guild ? hasManageAccess(guild) : false;
+  return guild && hasManageAccess(guild) ? { name: guild.name, iconUrl: guildIconUrl(guild) } : null;
 }
 
 /**

@@ -34,8 +34,7 @@ const settingsPromise = getGuildSettings(guildId!);
 const premiumPromise = getPremiumInfo(guildId!);
 
 let channels: GuildChannel[] = [];
-let guildName = `Server ${guildId}`;
-let guildIconUrl: string | null = null;
+let { name: guildName, iconUrl: guildIconUrl } = Astro.locals.guild!;
 let botNickname: string | null = null;
 
 const botInfoPromise = (async () => {

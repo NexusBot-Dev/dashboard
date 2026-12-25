@@ -2,6 +2,7 @@
 import DashboardLayout from '../layouts/DashboardLayout.astro';
 import { loadSession } from '../lib/session';
 import { isLoginError } from '../lib/oauth';
+import { BRAND_NAME, SITE_URL } from '../config';
 
 const t = Astro.locals.t;
 
@@ -13,9 +14,27 @@ if (session) {
 // Vom OAuth-Callback (auth/callback.ts): Fehler beim Login als Hinweis über der Login-Karte
 const loginErrorParam = Astro.url.searchParams.get('login_error');
 const loginError = isLoginError(loginErrorParam) ? loginErrorParam : null;
+
+// Vorschau beim Teilen des Links (src/lib/linkPreview.ts)
+const previewTitle = `${BRAND_NAME} Dashboard`;
+const previewImage = new URL('/og-image.png', SITE_URL).href;   // muss eine volle Adresse sein
 ---
 
 <DashboardLayout title={t('landing.page_title')}>
+  <Fragment slot="head">
+    <meta name="description" content={t('landing.intro')} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={BRAND_NAME} />
+    <meta property="og:title" content={previewTitle} />
+    <meta property="og:description" content={t('landing.intro')} />
+    <meta property="og:url" content={new URL('/', SITE_URL).href} />
+    <meta property="og:image" content={previewImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={previewTitle} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </Fragment>
+
   <div class="min-h-[75vh] flex flex-col items-center justify-center relative overflow-x-clip">
 
     <!-- Subtiler Ambient Glow im Hintergrund -->

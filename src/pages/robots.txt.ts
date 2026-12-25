@@ -6,6 +6,7 @@ export const GET: APIRoute = () => {
 
   const robotsTxt = `User-agent: *
 Allow: /$
+Allow: /og-image.png
 Disallow: /
 
 Sitemap: ${sitemapURL.href}

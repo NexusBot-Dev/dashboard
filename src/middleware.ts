@@ -10,6 +10,7 @@ import { OWNER_DISCORD_ID } from './lib/secrets';
 import { OWNER_ONLY_MODULE_KEYS } from './config';
 import { isForeignRequest, isJsonContentType, isWriteRequest } from './lib/requestGuard';
 import { parseGoto, rememberGoto } from './lib/goto';
+import { isLinkPreviewBot } from './lib/linkPreview';
 
 function isPublicPath(pathname: string): boolean {
   if (pathname === '/') return true;
@@ -143,7 +144,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   if (!session) {
     if (isApiRoute) return jsonError(401, apiErrorMessage(context.locals.t, 'unauthorized'));
-    return context.redirect('/auth/login');
+    return context.redirect(isLinkPreviewBot(context.request) ? '/' : '/auth/login');
   }
 
   const isOwner = Boolean(OWNER_DISCORD_ID && session.discordUserId === OWNER_DISCORD_ID);

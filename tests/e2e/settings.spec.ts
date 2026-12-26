@@ -59,7 +59,6 @@ test.describe('Anzeige', () => {
     await expect(field(page, 'timezone')).toHaveValue('Europe/Berlin');
     await expect(field(page, 'log_channel_id')).toHaveValue(CHANNELS[0].id);
     await expect(field(page, 'welcome_channel_id')).toHaveValue(CHANNELS[2].id);
-    await expect(page.locator('[name="rules_channel_id"]')).toHaveCount(0);   // Regel-Channel gibt es nicht mehr
     await expect(field(page, 'ticket_log_channel_id')).toHaveValue(CHANNELS[1].id);
     await expect(page.locator('#announcements-toggle')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('section', { hasText: t('settings.nickname_label') })).toContainText('Nexus'); // Bot-Nickname

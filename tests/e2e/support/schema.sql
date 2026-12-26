@@ -9,7 +9,6 @@ DROP TABLE IF EXISTS guild_settings;
 CREATE TABLE `guild_settings` (
   `guild_id` bigint(20) NOT NULL,
   `log_channel_id` bigint(20) DEFAULT NULL,
-  `rules_channel_id` bigint(20) DEFAULT NULL,
   `welcome_channel_id` bigint(20) DEFAULT NULL,
   `goodbye_enabled` tinyint(1) NOT NULL DEFAULT 0,
   `goodbye_channel_id` bigint(20) DEFAULT NULL,
@@ -26,7 +25,6 @@ CREATE TABLE `guild_settings` (
   `antinuke` tinyint(1) NOT NULL DEFAULT 0,
   `honeypot_channel_id` bigint(20) DEFAULT NULL,
   `ticket_log_channel_id` bigint(20) DEFAULT NULL,
-  `brand_role_id` bigint(20) DEFAULT NULL,
   PRIMARY KEY (`guild_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

@@ -74,9 +74,8 @@ export const OWNER_ONLY_MODULE_KEYS: string[] = [
 
 export const SITE_TITLE = 'Nexus Hub';
 export const SITE_URL = 'https://dashboard.trynexus.de';
-export const BASE_URL = 'https://trynexus.de'
-// Sprachen der Homepage (das Dashboard hat mehr) — für alle anderen verlinken wir die englische Seite
-export const SITE_LANGS = ['de', 'en'];
+// Homepage: hat dieselben Sprachen wie das Dashboard, Links dorthin immer mit Sprache (z. B. /es/wiki/)
+export const BASE_URL = 'https://trynexus.de';
 // Nexus Premium: Server-Abo im Discord-Store (App-ID = Client-ID des Bots)
 export const DISCORD_APP_ID = '1510643364104765460';
 export const PREMIUM_SKU_ID = '1535637791466324080';

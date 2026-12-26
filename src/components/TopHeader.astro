@@ -8,7 +8,7 @@ interface ManageableGuild {
   isExternal: boolean;
 }
 import type { Lang } from '../i18n';
-import { PREMIUM_STORE_URL } from '../config';
+import { BASE_URL, PREMIUM_STORE_URL } from '../config';
 interface Props {
   guildName?: string;
   guildIconUrl?: string;
@@ -269,7 +269,7 @@ const LANG_LABELS: Record<Lang, { flag: string; short: string; name: string }> =
 
             <div class="py-1">
               <a
-                href="https://trynexus.de/"
+                href={`${BASE_URL}/${lang}/`}
                 target="_blank"
                 rel="noopener noreferrer"
                 class="flex items-center gap-2.5 px-4 py-2 text-slate-300 hover:bg-slate-800 hover:text-primary-400 transition-colors"
@@ -279,7 +279,7 @@ const LANG_LABELS: Record<Lang, { flag: string; short: string; name: string }> =
               </a>
 
               <a
-                href="https://trynexus.de/wiki/"
+                href={`${BASE_URL}/${lang}/wiki/`}
                 target="_blank"
                 rel="noopener noreferrer"
                 class="flex items-center gap-2.5 px-4 py-2 text-slate-300 hover:bg-slate-800 hover:text-primary-400 transition-colors"

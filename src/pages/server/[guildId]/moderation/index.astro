@@ -2,6 +2,7 @@
 import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import Badge from '../../../../components/Badge.astro';
 import Tabs from '../../../../components/Tabs.astro';
+import { avatarFallback } from '../../../../lib/avatar';
 import pool from '../../../../lib/db';
 import { BotApiError, callGuildAction } from '../../../../lib/botApi';
 import { apiErrorMessage } from '../../../../lib/apiErrors';
@@ -89,11 +90,6 @@ function formatRemaining(iso: string) {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return t('moderation.remaining_hours', { hours });
   return t('moderation.remaining_days', { days: Math.floor(hours / 24) });
-}
-
-function avatarFallback(userId: string) {
-  const idx = Number(BigInt(userId) % 6n);
-  return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
 }
 
 const i18n = {

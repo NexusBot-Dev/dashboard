@@ -374,7 +374,6 @@
     "active": "activo",
     "inactive": "inactivo",
     "active_badge": "Activo",
-    "inactive_badge": "Inactivo",
     "source_discord": "Origen: Discord Store",
     "source_gift": "Origen: Regalo",
     "source_manual": "Origen: Manual",
@@ -451,12 +450,9 @@
   "nav": {
     "overview": "Resumen",
     "open_navigation": "Abrir navegación",
-    "module_moderation": "Moderación",
     "module_welcome": "Bienvenida y Boosts",
     "module_reaction_roles": "Roles por reacción",
-    "module_embeds": "Embeds",
-    "module_automod": "AutoMod",
-    "module_giveaways": "Sorteos"
+    "module_automod": "AutoMod"
   },
   "footer": {
     "all_rights_reserved": "Todos los derechos reservados.",
@@ -533,12 +529,7 @@
     "enabled_label": "Activado",
     "goodbye_channel_label": "Canal de despedida",
     "default_welcome_message": "¡Hola {user}, qué bueno que estés aquí!\nEres el miembro **#{membercount}**.",
-    "default_goodbye_message": "{user} ha abandonado el servidor.",
-    "unexpected_response_full": "Respuesta inesperada del servidor (estado {status}). Recarga la página e inténtalo de nuevo.",
-    "server_error_prefix": "Error del servidor: ",
-    "server_error_status": "Error del servidor (estado {status})",
-    "save_error_prefix": "Error al guardar: ",
-    "delete_error_prefix": "Error al eliminar: "
+    "default_goodbye_message": "{user} ha abandonado el servidor."
   },
   "auto_roles": {
     "title": "Roles automáticos",
@@ -955,7 +946,6 @@
     "twitch_title": "Twitch (EventSub)",
     "twitch_cost": "Coste {cost} de {max}",
     "twitch_subs": "{count} suscripciones",
-    "twitch_status": "Estado",
     "kick_title": "Kick (eventos)",
     "kick_limit": "como máximo {limit} por tipo de evento",
     "kick_none": "Sin suscripciones.",

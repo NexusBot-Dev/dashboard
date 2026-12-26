@@ -3,6 +3,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 import { parseModules } from '../../../lib/modules';
 import Badge from '../../../components/Badge.astro';
 import VoteBox from '../../../components/VoteBox.astro';
+import { avatarFallback } from '../../../lib/avatar';
 import pool from '../../../lib/db';
 import { callGuildAction } from '../../../lib/botApi';
 import { intlLocale } from '../../../i18n';
@@ -98,11 +99,6 @@ function formatAge(iso: string | null): string | null {
   const diffHours = Math.round(diffMin / 60);
   if (Math.abs(diffHours) < 24) return relativeTime.format(diffHours, 'hour');
   return relativeTime.format(Math.round(diffHours / 24), 'day');
-}
-
-function avatarFallback(userId: string) {
-  const idx = Number(BigInt(userId) % 6n);
-  return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
 }
 
 const fmt = (n: number | null | undefined) => (typeof n === 'number' ? n.toLocaleString(numberLocale) : '–');

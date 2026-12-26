@@ -13,13 +13,9 @@
     "url": "https://github.com/NexusBot-Dev/dashboard/issues"
   },
   "keywords": [
-    "astro",
-    "astro-theme",
-    "tailwindcss",
-    "saas",
-    "landing-page",
-    "blog",
-    "mdx"
+    "discord-bot",
+    "dashboard",
+    "astro"
   ],
   "engines": {
     "node": ">=22.12.0"
@@ -49,7 +45,6 @@
     "typescript": "^6.0.3"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@tailwindcss/typography": "^0.5.19"
+    "@playwright/test": "^1.65.1"
   }
 }

@@ -374,7 +374,6 @@
     "active": "aktiv",
     "inactive": "inaktiv",
     "active_badge": "Aktiv",
-    "inactive_badge": "Inaktiv",
     "source_discord": "Quelle: Discord Store",
     "source_gift": "Quelle: Geschenk",
     "source_manual": "Quelle: Manuell",
@@ -451,12 +450,9 @@
   "nav": {
     "overview": "Übersicht",
     "open_navigation": "Navigation öffnen",
-    "module_moderation": "Moderation",
     "module_welcome": "Welcome & Boosts",
     "module_reaction_roles": "Reaction Roles",
-    "module_embeds": "Embeds",
-    "module_automod": "AutoMod",
-    "module_giveaways": "Giveaways"
+    "module_automod": "AutoMod"
   },
   "footer": {
     "all_rights_reserved": "Alle Rechte vorbehalten.",
@@ -533,12 +529,7 @@
     "enabled_label": "Aktiviert",
     "goodbye_channel_label": "Goodbye-Channel",
     "default_welcome_message": "Hey {user}, schön dass du da bist!\nDu bist Mitglied **#{membercount}**.",
-    "default_goodbye_message": "{user} hat den Server verlassen.",
-    "unexpected_response_full": "Unerwartete Antwort vom Server (Status {status}). Bitte Seite neu laden und erneut versuchen.",
-    "server_error_prefix": "Serverfehler: ",
-    "server_error_status": "Serverfehler (Status {status})",
-    "save_error_prefix": "Fehler beim Speichern: ",
-    "delete_error_prefix": "Fehler beim Löschen: "
+    "default_goodbye_message": "{user} hat den Server verlassen."
   },
   "auto_roles": {
     "title": "Auto-Rollen",
@@ -955,7 +946,6 @@
     "twitch_title": "Twitch (EventSub)",
     "twitch_cost": "Kosten {cost} von {max}",
     "twitch_subs": "{count} Abos",
-    "twitch_status": "Status",
     "kick_title": "Kick (Events)",
     "kick_limit": "je Event-Typ höchstens {limit}",
     "kick_none": "Keine Abos.",

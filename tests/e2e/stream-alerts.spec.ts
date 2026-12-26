@@ -1035,18 +1035,10 @@ test.describe('Tab „Streamplan“', () => {
     await expect(image).toBeEnabled();
   });
 
-  test('Bildquelle: ältere Bots ohne Angabe — keine Auswahl', async ({ page }) => {
-    const { image_source: _, ...entry } = SCHEDULE.entries[0];
-    await resetBot(withSchedule({ entries: [entry] }));
+  test('Streamplan nicht ladbar: Hinweis, keine Schalter, der Rest der Seite geht', async ({ page }) => {
+    await resetBot({ 'stream_alerts/schedule': { status: 500, error: 'internal_error' } });
     await openSchedule(page);
-    await expect(scheduleRow(page, 11).locator('[data-schedule-image]')).toBeHidden();
-    await expect(scheduleSwitch(page, 11)).toBeVisible();
-  });
-
-  test('Testphase: auf anderen Servern nur „Bald verfügbar“, keine Schalter', async ({ page }) => {
-    await resetBot(withSchedule({ available: false }));
-    await openSchedule(page);
-    await expect(page.locator('#schedule-soon')).toHaveText(t('stream_alerts.schedule_soon'));
+    await expect(page.locator('#tab-panel-schedule')).toContainText(t('stream_alerts.schedule_unavailable'));
     await expect(page.locator('[data-schedule-toggle]')).toHaveCount(0);
     await expect(page.locator('#schedule-desc')).toHaveCount(0);
 
@@ -1057,14 +1049,6 @@ test.describe('Tab „Streamplan“', () => {
     await expect(subRow(page, 11)).toHaveCount(0);
     await page.waitForTimeout(300);
     expect(await botCalls('stream_alerts/schedule')).toHaveLength(1);   // nur beim Laden der Seite
-  });
-
-  test('ältere Bots ohne Angabe gelten als freigegeben', async ({ page }) => {
-    const withoutFlag: Record<string, unknown> = { ...SCHEDULE };
-    delete withoutFlag.available;
-    await resetBot({ 'stream_alerts/schedule': { data: withoutFlag } });
-    await openSchedule(page);
-    await expect(scheduleSwitch(page, 11)).toBeVisible();
   });
 
   test('ohne Bot: Schalter gesperrt', async ({ page }) => {
@@ -1124,15 +1108,13 @@ test.describe('Streamplan: Text & Bild (Premium)', () => {
     expect(await botCalls('stream_alerts/schedule-custom-image')).toHaveLength(0);   // Bild nur mit Premium laden
   });
 
-  test('Button nur bei eingeschalteten Kanälen und neueren Bots', async ({ page }) => {
+  test('Button nur bei eingeschalteten Kanälen', async ({ page }) => {
     const off = { ...SCHEDULE.entries[0], monitored_channel_id: 14, streamer_name: 'MaxStreams', enabled: false, active: false };
-    const { custom_text: _, ...older } = { ...SCHEDULE.entries[0], monitored_channel_id: 15, streamer_name: 'Alt' };
-    await resetBot({ 'stream_alerts/schedule': { data: { ...SCHEDULE, limit: 5, entries: [SCHEDULE.entries[0], off, older] } } });
+    await resetBot({ 'stream_alerts/schedule': { data: { ...SCHEDULE, limit: 5, entries: [SCHEDULE.entries[0], off] } } });
     await page.goto(`${PAGE}#schedule`);
     await expect(customBtn(page, 11)).toHaveText(t('stream_alerts.schedule_custom_button'));
     await expect(customBtn(page, 11)).toBeVisible();
     await expect(customBtn(page, 14)).toBeHidden();
-    await expect(customBtn(page, 15)).toBeHidden();
   });
 
   test('Text: Platzhalter einfügen, Zähler, Vorschau mit Beispielwerten, Speichern', async ({ page }) => {

@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login, resetBot, waitForBotCall, botCalls, guildPath, dbQuery, delayPageWiring, expectNotWiredYet, t } from './support/helpers';
-import { AUTOMOD_V2, CHANNELS, defaultBotData, ROLES, SCHEDULE } from './support/fixtures.mjs';
+import { AUTOMOD_STATUS, CHANNELS, defaultBotData, ROLES, SCHEDULE } from './support/fixtures.mjs';
 import { GUILD_ID, TEST_GUILD_MODULES } from './support/env.mjs';
 
 // Rückfrage beim Verlassen einer Seite mit ungespeicherten Änderungen (src/scripts/unsaved-changes.ts)
 
-const HONEYPOT = { ...AUTOMOD_V2, honeypot_channel_id: CHANNELS[0].id };
+const HONEYPOT = { ...AUTOMOD_STATUS, honeypot_channel_id: CHANNELS[0].id };
 
 /** Beantwortet alle Dialoge und merkt sie sich; answer lässt sich im Test umstellen */
 function dialogs(page: Page) {
@@ -281,7 +281,7 @@ test.describe('AutoMod ausschalten mit Honeypot', () => {
   });
 
   test('ohne Honeypot keine Frage, nach dem Anlegen schon', async ({ page }) => {
-    await resetBot({ 'automod/status': { data: AUTOMOD_V2 } });
+    await resetBot({ 'automod/status': { data: AUTOMOD_STATUS } });
     const seen = dialogs(page);
     seen.answer = true;
     await page.goto(guildPath('automod/#honeypot'));

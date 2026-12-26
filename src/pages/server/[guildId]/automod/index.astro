@@ -7,7 +7,7 @@ import Switch from '../../../../components/Switch.astro';
 import RuleCard from '../../../../components/automod/RuleCard.astro';
 import ShieldWhitelist, { type ShieldWhitelistData } from '../../../../components/automod/ShieldWhitelist.astro';
 import EscalationCard from '../../../../components/automod/EscalationCard.astro';
-import { DEFAULT_LIMITS, LEGACY_KINDS, PRESETS, RULE_KINDS, type EscalationData, type RuleData, type RuleKind, type RuleLimits, type RuleTexts } from '../../../../lib/automodRules';
+import { PRESETS, RULE_KINDS, type EscalationData, type RuleData, type RuleKind, type RuleLimits, type RuleTexts } from '../../../../lib/automodRules';
 import Tabs from '../../../../components/Tabs.astro';
 import MarkdownToolbar from '../../../../components/MarkdownToolbar.astro';
 import pool from '../../../../lib/db';
@@ -26,27 +26,19 @@ let { name: guildName, iconUrl: guildIconUrl } = Astro.locals.guild!;
 let channels: GuildChannel[] = [];
 let roles: { id: string; name: string }[] = [];
 let status: {
-  spam_enabled: boolean; mentions_enabled: boolean; keywords_enabled: boolean;
-  keywords: string[]; shield_enabled: boolean; honeypot_channel_id: string | null;
-  // Ausschalten nur durch den Owner (ältere Bot-Versionen liefern es nicht → jeder)
-  shield_can_disable?: boolean;
-  // Honeypot nur für Administratoren (ältere Bot-Versionen liefern es nicht → jeder; der Bot prüft ohnehin selbst)
-  honeypot_can_edit?: boolean;
-  honeypot_timeout_days: number; honeypot_catches?: number;
-  // Seit /honeypot: Warn-Texte und Bestrafung (ältere Bot-Versionen liefern sie nicht)
-  honeypot_title?: string; honeypot_text?: string;
-  honeypot_punish_members?: string; honeypot_punish_bots?: string; honeypot_day_options?: number[];
-  // AutoMod 2.0 (ältere Bot-Versionen liefern es nicht): Testphase, Regeln mit Einstellungen, fremde Regeln
-  v2?: boolean;
-  rules?: Partial<Record<RuleKind, RuleData | null>>;
-  foreign_rules?: Partial<Record<RuleKind, string>>;
-  // Namensfilter gibt es nur auf Community-Servern (ältere Bot-Versionen liefern es nicht → nicht einschränken)
-  community?: boolean;
-  rule_limits?: RuleLimits;
-  // Eskalation (null: Testphase; ältere Bot-Versionen liefern es nicht)
-  escalation?: EscalationData | null;
+  keywords: string[]; shield_enabled: boolean;
+  shield_can_disable: boolean;   // Ausschalten nur durch den Owner
+  honeypot_can_edit: boolean;    // Honeypot nur für Administratoren (der Bot prüft ohnehin selbst)
+  honeypot_channel_id: string | null; honeypot_timeout_days: number; honeypot_catches: number;
+  honeypot_title: string; honeypot_text: string;
+  honeypot_punish_members: string; honeypot_punish_bots: string; honeypot_day_options: number[];
+  rules: Record<RuleKind, RuleData | null>;   // null: noch nicht angelegt
+  foreign_rules: Partial<Record<RuleKind, string>>;
+  community: boolean;            // Namensfilter gibt es nur auf Community-Servern
+  rule_limits: RuleLimits;
+  escalation: EscalationData;
 } | null = null;
-// Shield-Whitelist: eigene Aktion (lädt im Bot beim ersten Mal die Mitgliederliste). null: älterer Bot oder Fehler
+// Shield-Whitelist: eigene Aktion (lädt im Bot beim ersten Mal die Mitgliederliste). null: Fehler, dann fehlt nur dieser Bereich
 let shieldWhitelist: ShieldWhitelistData | null = null;
 let emojis: ServerEmoji[] = [];
 let botOnline = true;
@@ -87,7 +79,7 @@ const honeypotChannelName = status?.honeypot_channel_id
   ? channels.find((c) => c.id === status!.honeypot_channel_id)?.name ?? null
   : null;
 
-// Honeypot — Standardwerte entsprechen dem bisherigen Verhalten (Mitglieder: Timeout, Bots: Kick)
+// Honeypot — Ersatzwerte nur, solange der Bot nicht erreichbar ist (dann zeigt die Seite keine Tabs)
 const PUNISHMENTS = ['timeout', 'kick', 'ban'] as const;
 const honeypotDays = status?.honeypot_timeout_days ?? 7;
 const dayOptions = [...new Set([...(status?.honeypot_day_options ?? [1, 3, 7, 14, 28]), honeypotDays])].sort((a, b) => a - b);
@@ -101,16 +93,7 @@ const labelClass = 'block text-xs font-medium text-slate-300 mb-1.5';
 const inputClass = 'w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50';
 const saveBtnClass = 'px-4 py-2 rounded-lg text-sm font-semibold btn-primary-surface hover:bg-primary-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
 
-// AutoMod 2.0: alle Regeln mit Einstellungen — sonst (Testphase, älterer Bot) nur die drei bisherigen
-const v2 = Boolean(status?.v2 && status.rules && status.rule_limits);
-const ruleKinds: readonly RuleKind[] = v2 ? RULE_KINDS : LEGACY_KINDS;
-const legacyEnabled: Partial<Record<RuleKind, boolean>> = {
-  spam: status?.spam_enabled, mentions: status?.mentions_enabled, keywords: status?.keywords_enabled,
-};
-const ruleOf = (kind: RuleKind): RuleData | null => (v2 ? status?.rules?.[kind] ?? null : null);
-const mentionLimit = ruleOf('mentions')?.mention_limit ?? 5;
-const ruleLimits = status?.rule_limits ?? DEFAULT_LIMITS;
-// Die drei bisherigen Regeln behalten ihre Texte
+const mentionLimit = status?.rules.mentions?.mention_limit ?? 5;
 const TITLE_KEYS: Record<RuleKind, string> = {
   spam: 'automod.anti_spam_title', mentions: 'automod.mention_spam_title', keywords: 'automod.keyword_filter_title',
   presets: 'automod.rule_presets_title', links: 'automod.rule_links_title', names: 'automod.rule_names_title',
@@ -122,7 +105,7 @@ const DESC_KEYS: Partial<Record<RuleKind, string>> = {
 const ruleTitle = (kind: RuleKind) => t(TITLE_KEYS[kind]);
 const ruleDescription = (kind: RuleKind) =>
   kind === 'mentions'
-    ? `${t('automod.mention_spam_desc_prefix')} ${mentionLimit} ${t(v2 ? 'automod.mention_spam_desc_suffix_v2' : 'automod.mention_spam_desc_suffix')}`
+    ? `${t('automod.mention_spam_desc_prefix')} ${mentionLimit} ${t('automod.mention_spam_desc_suffix')}`
     : t(DESC_KEYS[kind]!);
 const ruleTexts: RuleTexts = {
   minutes: t('automod.duration_minutes'), hours: t('automod.duration_hours'), days: t('automod.duration_days'), week: t('automod.duration_weeks'),
@@ -165,9 +148,9 @@ const tabs = [
 ];
 
 // Liest src/scripts/pages/automod.ts aus data-config
-const shieldLocked = Boolean(status?.shield_enabled && status.shield_can_disable === false);
-const honeypotLocked = status?.honeypot_can_edit === false;
-const pageConfig = { guildId, i18n, v2, ruleTexts, shieldCanDisable: status?.shield_can_disable ?? true };
+const shieldLocked = Boolean(status?.shield_enabled && !status.shield_can_disable);
+const honeypotLocked = !status?.honeypot_can_edit;
+const pageConfig = { guildId, i18n, ruleTexts, shieldCanDisable: status?.shield_can_disable ?? false };
 ---
 
 <DashboardLayout title={t('automod.title')} guildName={guildName} guildIconUrl={guildIconUrl ?? undefined} premiumActive={premiumActive} guildId={guildId}>
@@ -187,13 +170,12 @@ const pageConfig = { guildId, i18n, v2, ruleTexts, shieldCanDisable: status?.shi
 
     <!-- Tab: AutoMod — eine aufklappbare Karte pro Regel (src/components/automod/RuleCard.astro) -->
     <div role="tabpanel" id="tab-panel-automod" aria-labelledby="tab-automod" data-tab-panel="automod" class="space-y-6">
-      {ruleKinds.map((kind) => (
+      {RULE_KINDS.map((kind) => (
         <RuleCard
-          kind={kind} title={ruleTitle(kind)} description={ruleDescription(kind)} rule={ruleOf(kind)}
-          enabled={(v2 ? ruleOf(kind)?.enabled : legacyEnabled[kind]) ?? false} v2={v2}
-          foreignName={v2 && !ruleOf(kind) ? status.foreign_rules?.[kind] : undefined}
-          needsCommunity={v2 && kind === 'names' && status.community === false}
-          limits={ruleLimits} texts={ruleTexts} roles={roles} channels={channels} botOnline={botOnline}
+          kind={kind} title={ruleTitle(kind)} description={ruleDescription(kind)} rule={status.rules[kind]}
+          foreignName={status.rules[kind] ? undefined : status.foreign_rules[kind]}
+          needsCommunity={kind === 'names' && !status.community}
+          limits={status.rule_limits} texts={ruleTexts} roles={roles} channels={channels} botOnline={botOnline}
         >
           {kind === 'keywords' && (
             <div class="mt-4">
@@ -219,7 +201,7 @@ const pageConfig = { guildId, i18n, v2, ruleTexts, shieldCanDisable: status?.shi
           )}
         </RuleCard>
       ))}
-      {v2 && status.escalation && <EscalationCard data={status.escalation} texts={ruleTexts} botOnline={botOnline} />}
+      <EscalationCard data={status.escalation} texts={ruleTexts} botOnline={botOnline} />
     </div>
 
     <!-- Tab: Shield (Anti-Nuke) — eigener Tab, damit er später eigene Einstellungen bekommen kann -->
@@ -257,7 +239,7 @@ const pageConfig = { guildId, i18n, v2, ruleTexts, shieldCanDisable: status?.shi
             <button id="delete-honeypot-btn" type="button" disabled={!botOnline || honeypotLocked} class="row-action row-action-danger">{t('common.delete')}</button>
           </div>
           <p class="mt-2 text-xs text-slate-400">
-            <span id="honeypot-catches">{t('automod.honeypot_catches', { count: (status.honeypot_catches ?? 0).toLocaleString(intlLocale(lang)) })}</span>
+            <span id="honeypot-catches">{t('automod.honeypot_catches', { count: status.honeypot_catches.toLocaleString(intlLocale(lang)) })}</span>
             {' '}· {t('automod.delete_honeypot_note')}
           </p>
         </div>

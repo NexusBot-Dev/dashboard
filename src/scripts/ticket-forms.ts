@@ -63,9 +63,9 @@ export interface FormLimits {
   answer_length: number;
   option_count: Record<string, [number, number]>;
   max_values: Record<string, number>;
-  files_total?: number;            // ältere Bots ohne Dateityp-Filter liefern diese drei nicht
-  file_types?: number;
-  file_type_groups?: string[];
+  files_total: number;
+  file_types: number;
+  file_type_groups: string[];
 }
 
 type Option = { label: string; description: string | null };
@@ -83,7 +83,7 @@ interface Field {
 }
 interface FormData { id?: number; name: string; title: string; fields: Field[] }
 
-// Wie im Bot — falls list-forms (noch) keine Grenzen liefert
+// Wie im Bot — falls die Formulare gerade nicht geladen werden konnten
 const DEFAULT_LIMITS: FormLimits = {
   fields: 5, label: 45, description: 100, text: 1000, placeholder: 100, option_label: 100,
   option_description: 100, answer_length: 1024,
@@ -305,7 +305,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
   /** Erlaubte Dateitypen: Häkchen für Discords Gruppen, dazu eigene Endungen (Komma oder Leerzeichen getrennt).
    *  Bereinigt und begrenzt wird im Bot; hier nur so übernommen, wie es eingegeben wurde. */
   function renderFileTypes(field: Field, index: number) {
-    const groups = limits.file_type_groups ?? DEFAULT_LIMITS.file_type_groups!;
+    const groups = limits.file_type_groups;
     const chosen = () => field.file_types ?? [];
     const extensions = () => chosen().filter((type) => !groups.includes(type));
     const update = (nextGroups: string[], nextExtensions: string[]) => {
@@ -338,7 +338,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
     }, i18n.fileExtensionsPlaceholder);
     extInput.dataset.fileExtensions = String(index);
     wrap.append(labelled(i18n.fileExtensionsLabel, extInput));
-    wrap.append(el('p', 'text-xs text-slate-400', fill(i18n.fileTypesHintTemplate, { max: limits.file_types ?? 10 })));
+    wrap.append(el('p', 'text-xs text-slate-400', fill(i18n.fileTypesHintTemplate, { max: limits.file_types })));
     return wrap;
   }
 
@@ -438,7 +438,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
     }
     if (field.type === 'file') {
       card.append(renderFileTypes(field, index));
-      card.append(el('p', 'text-xs text-slate-400', `${i18n.filesNote} ${fill(i18n.filesTotalNoteTemplate, { max: limits.files_total ?? 10 })}`));
+      card.append(el('p', 'text-xs text-slate-400', `${i18n.filesNote} ${fill(i18n.filesTotalNoteTemplate, { max: limits.files_total })}`));
     }
     return card;
   }
@@ -457,7 +457,7 @@ export function setupFormEditor(api: DashboardApi, i18n: FormsI18n, fieldTypes: 
       ? { ...data, fields: data.fields.map((f) => ({
         ...f,
         options: f.options ? f.options.map((o) => ({ ...o })) : null,
-        file_types: f.file_types ? [...f.file_types] : null,   // ältere Bots: Feld fehlt
+        file_types: f.file_types ? [...f.file_types] : null,
       })) }
       : { name: '', title: '', fields: [newField()] };
     editorTitle.textContent = data ? i18n.editorEditTitle : i18n.editorAddTitle;

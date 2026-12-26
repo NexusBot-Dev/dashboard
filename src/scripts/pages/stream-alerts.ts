@@ -5,8 +5,7 @@ import { byId, createDashboardApi, readPageConfig, type ApiMessages, type Dashbo
 import { watchForm, watchUnsaved } from '../unsaved-changes';
 import { MESSAGE_MAX_LENGTH, PLATFORM_META, PLATFORM_TABS, channelLabel, subscriptionLabel } from '../../lib/streamPlatforms';
 import {
-  SCHEDULE_IMAGE_HEIGHT, SCHEDULE_IMAGE_MAX_BASE64, SCHEDULE_IMAGE_QUALITIES, SCHEDULE_IMAGE_WIDTH, SCHEDULE_MAX_TEXT_LENGTH, renderScheduleText, scheduleCanToggle, scheduleCropRect,
-  scheduleCustomEditable, scheduleImageOptions, scheduleImageSelectable, scheduleLimitNote, scheduleRowText,
+  SCHEDULE_IMAGE_HEIGHT, SCHEDULE_IMAGE_MAX_BASE64, SCHEDULE_IMAGE_QUALITIES, SCHEDULE_IMAGE_WIDTH, SCHEDULE_MAX_TEXT_LENGTH, renderScheduleText, scheduleCanToggle, scheduleCropRect, scheduleImageOptions, scheduleLimitNote, scheduleRowText,
   type ScheduleEntry, type ScheduleOverview, type ScheduleTexts,
 } from '../../lib/streamSchedule';
 import { renderPreview } from '../../lib/discordMarkdown';
@@ -301,11 +300,11 @@ function renderSchedule(overview: ScheduleOverview, config: StreamAlertsConfig) 
     setSwitch(toggle, entry.enabled);
     toggle.disabled = !config.botOnline || !scheduleCanToggle(entry, overview);
     const image = row.querySelector<HTMLSelectElement>('[data-schedule-image]')!;
-    image.classList.toggle('hidden', !scheduleImageSelectable(entry));
+    image.classList.toggle('hidden', !entry.enabled);   // Bildauswahl und „Text & Bild“ nur für eingeschaltete Kanäle
     const allowed = new Set(scheduleImageOptions(entry, overview.premium_active));
     image.querySelectorAll('option').forEach((option) => { if (!allowed.has(option.value as never)) option.remove(); });
-    if (entry.image_source) image.value = entry.image_source;
-    row.querySelector('[data-schedule-custom]')!.classList.toggle('hidden', !scheduleCustomEditable(entry));
+    image.value = entry.image_source;
+    row.querySelector('[data-schedule-custom]')!.classList.toggle('hidden', !entry.enabled);
     image.dataset.initial = image.value;
     return row;
   }));
@@ -507,7 +506,7 @@ function setupScheduleCustom(api: DashboardApi, config: StreamAlertsConfig) {
   onScheduleRendered = () => {
     if (!entry) return;
     const current = scheduleEntries.get(String(entry.monitored_channel_id));
-    if (!current || !scheduleCustomEditable(current)) close();
+    if (!current?.enabled) close();
   };
 
   list.addEventListener('click', (event) => {

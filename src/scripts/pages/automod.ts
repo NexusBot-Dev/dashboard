@@ -13,9 +13,8 @@ import { toastError, toastSaved, toastSuccess, toastWarning } from '../toast';
 
 interface AutomodConfig {
   guildId: string;
-  v2?: boolean;
-  ruleTexts?: RuleTexts;
-  shieldCanDisable?: boolean;   // false: nur der Owner darf das Shield ausschalten
+  ruleTexts: RuleTexts;
+  shieldCanDisable: boolean;   // false: nur der Owner darf das Shield ausschalten
   i18n: ApiMessages & {
     confirmAdoptTemplate: string;
     allowListUsageTemplate: string;
@@ -36,20 +35,18 @@ const errorMessage = (err: unknown) => (err instanceof Error ? err.message : Str
 
 const KEYWORD_CLASS = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 text-xs font-mono text-slate-300';
 
-function setupSwitches(root: HTMLElement, api: DashboardApi, canDisable?: boolean) {
+function setupSwitches(root: HTMLElement, api: DashboardApi, canDisable: boolean) {
   root.querySelectorAll<HTMLButtonElement>('[data-automod-toggle]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const previous = isSwitchOn(btn);
       btn.disabled = true;
       try {
-        const result = await api.callModuleAction<{ enabled?: boolean }>('automod', 'toggle-rule', { rule_key: btn.dataset.automodToggle });
-        // Neuer Bot meldet den Zustand mit (die Regel kann inzwischen in Discord geändert worden sein);
-        // ältere Bot-Versionen nicht — dann die Anzeige umdrehen
-        const enabled = result?.enabled ?? !previous;
+        const result = await api.callModuleAction<{ enabled: boolean }>('automod', 'toggle-rule', { rule_key: btn.dataset.automodToggle });
+        // Zustand vom Bot statt nur die Anzeige umzudrehen: Die Regel kann inzwischen in Discord geändert worden sein
+        const { enabled } = result;
         setSwitch(btn, enabled);
-        // AutoMod 2.0: Regel neu angelegt — neu laden, damit ihre Einstellungen erscheinen
+        // Regel neu angelegt — neu laden, damit ihre Einstellungen erscheinen
         const card = btn.closest<HTMLElement>('[data-rule-card]');
-        if (enabled && card?.dataset.hasRule === 'false' && root.querySelector('[data-rule-expand], [data-rule-setup-hint]')) {
+        if (enabled && card?.dataset.hasRule === 'false') {
           window.location.reload();
           return;
         }
@@ -574,7 +571,7 @@ function setupRuleCards(root: HTMLElement, api: DashboardApi, config: AutomodCon
         const rule = { ...(JSON.parse(card.dataset.rule || '{}') as RuleData), ...(result as Partial<RuleData>) };
         card.dataset.rule = JSON.stringify(rule);
         const summary = card.querySelector<HTMLElement>('[data-rule-summary]');
-        if (summary && ruleTexts) {
+        if (summary) {
           summary.textContent = ruleSummary(kind, rule, ruleTexts);
           summary.classList.toggle('hidden', !summary.textContent);
         }

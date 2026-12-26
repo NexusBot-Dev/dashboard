@@ -23,18 +23,17 @@ export const ROLES = [
   { id: '300000000000000002', name: 'Helfer', color: 0 },
 ];
 
-// AutoMod 2.0 (automod/status mit v2): alle Regeln mit Einstellungen. Wortlisten noch nicht angelegt,
+// AutoMod (automod/status): alle Regeln mit Einstellungen. Mention-Spam aus, Wortlisten noch nicht angelegt,
 // den Namensfilter-Platz belegt eine Regel des Servers (übernehmbar).
 const RULE_BASE = { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0 };
-export const AUTOMOD_V2 = {
-  spam_enabled: true, mentions_enabled: true, keywords_enabled: true, keywords: ['spoiler', 'kaufen'],
-  shield_enabled: false, honeypot_channel_id: null, honeypot_timeout_days: 7, honeypot_catches: 0,
+export const AUTOMOD_STATUS = {
+  keywords: ['spoiler', 'kaufen'], shield_enabled: false, shield_can_disable: true, community: true,
+  honeypot_channel_id: null, honeypot_can_edit: true, honeypot_timeout_days: 7, honeypot_catches: 0,
   honeypot_title: '⚠️ Achtung', honeypot_text: 'Nicht schreiben!',
   honeypot_punish_members: 'timeout', honeypot_punish_bots: 'kick', honeypot_day_options: [1, 3, 7, 14, 28],
-  v2: true,
   rules: {
     spam: { ...RULE_BASE, exempt_role_ids: ['300000000000000001'] },
-    mentions: { ...RULE_BASE, mention_limit: 5, raid_protection: false },
+    mentions: { ...RULE_BASE, enabled: false, mention_limit: 5, raid_protection: false },
     keywords: { ...RULE_BASE, keywords: ['spoiler', 'kaufen'], timeout_minutes: 10 },
     presets: null,
     links: {
@@ -63,7 +62,7 @@ export const SCHEDULE = {
     monitored_channel_id: 11, streamer_name: 'TwitchStar', enabled: true, active: true, error: null, events: 2, image_source: 'banner',
     custom_text: null, custom_image_hash: null,
   }],
-  limit: 1, premium_limit: 5, days: 7, premium_days: 7, premium_active: false, can_create_events: true, available: true,
+  limit: 1, premium_limit: 5, days: 7, premium_days: 7, premium_active: false, can_create_events: true,
 };
 
 // Gespeichertes eigenes Bild (stream_alerts/schedule-custom-image): ein kleines JPEG als Base64
@@ -310,21 +309,15 @@ export const defaultBotData = {
   'moderation/remove-warning': (body) => ({ warning_id: Number(body.warning_id), user_id: '700000000000000001' }),
   'moderation/clear-warnings': (body) => ({ user_id: body.user_id, count: 2 }),
 
-  'automod/status': {
-    spam_enabled: true, mentions_enabled: false, keywords_enabled: true,
-    keywords: ['spoiler', 'kaufen'],
-    shield_enabled: false, honeypot_channel_id: null, honeypot_timeout_days: 7, honeypot_catches: 0,
-    honeypot_title: '⚠️ Achtung', honeypot_text: 'Nicht schreiben!',
-    honeypot_punish_members: 'timeout', honeypot_punish_bots: 'kick', honeypot_day_options: [1, 3, 7, 14, 28],
-  },
-  // Wie der Bot: toggle-rule meldet nur die Regel zurück, nicht den neuen Zustand
-  'automod/toggle-rule': (body) => ({ rule_key: body.rule_key }),
+  'automod/status': AUTOMOD_STATUS,
+  // Wie der Bot: meldet den neuen Zustand (hier das Gegenteil des Standards oben)
+  'automod/toggle-rule': (body) => ({ rule_key: body.rule_key, enabled: !AUTOMOD_STATUS.rules[body.rule_key]?.enabled }),
   'automod/set-keywords': (body) => ({ keywords: body.keywords }),
   'automod/toggle-shield': { shield_enabled: true },
   'automod/shield-whitelist': SHIELD_WHITELIST,
   // Wie der Bot: antwortet mit dem ganzen Stand (nur Mitgeschicktes geändert)
   'automod/escalation': (body) => ({
-    ...AUTOMOD_V2.escalation,
+    ...AUTOMOD_STATUS.escalation,
     ...(body.steps !== undefined ? { steps: body.steps } : {}),
     ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
   }),
@@ -344,11 +337,11 @@ export const defaultBotData = {
   // AutoMod 2.0 — wie der Bot: gibt den neuen Stand der Regel zurück (bereinigt)
   'automod/rule-settings': (body) => {
     const { rule_key: kind, ...fields } = body;
-    return { rule_key: kind, ...AUTOMOD_V2.rules[kind], ...fields, custom_message: fields.custom_message?.trim() || null };
+    return { rule_key: kind, ...AUTOMOD_STATUS.rules[kind], ...fields, custom_message: fields.custom_message?.trim() || null };
   },
   'automod/rule-content': (body) => {
     const { rule_key: kind, partner_links, ...fields } = body;
-    const base = { presets: { presets: ['slurs'], allow_list: [] }, names: { keywords: [] }, links: AUTOMOD_V2.rules.links }[kind] ?? {};
+    const base = { presets: { presets: ['slurs'], allow_list: [] }, names: { keywords: [] }, links: AUTOMOD_STATUS.rules.links }[kind] ?? {};
     const out = { rule_key: kind, ...base, ...fields };
     if (fields.keywords) out.keywords = fields.keywords.map((k) => k.toLowerCase());
     if (fields.allow_list) out.allow_list = fields.allow_list.map((k) => k.toLowerCase());

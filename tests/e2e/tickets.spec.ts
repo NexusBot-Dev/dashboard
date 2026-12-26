@@ -320,7 +320,7 @@ test.describe('Panels', () => {
     expect(await waitForBotCall('tickets/delete-panel')).toMatchObject({ panel_id: SUPPORT.id });
   });
 
-  test('älterer Bot ohne Panels: Bereich gesperrt, Rest nutzbar', async ({ page }) => {
+  test('Panels nicht ladbar: Bereich gesperrt, Rest nutzbar', async ({ page }) => {
     await resetBot({ 'tickets/list-panels': { status: 500, error: 'internal_error' } });
     await page.goto(guildPath('tickets/#panel'));
     await expect(page.locator('#add-panel-btn')).toBeDisabled();

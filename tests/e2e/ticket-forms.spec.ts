@@ -44,8 +44,8 @@ test.describe('Liste', () => {
     await expect(page.locator('#add-form-btn')).toBeEnabled();
   });
 
-  test('älterer Bot ohne Formulare: Rest der Seite läuft weiter', async ({ page }) => {
-    await resetBot({ 'tickets/list-forms': { status: 404, error: 'unknown_action' } });
+  test('Formulare nicht ladbar: Rest der Seite läuft weiter', async ({ page }) => {
+    await resetBot({ 'tickets/list-forms': { status: 500, error: 'internal_error' } });
     await page.goto(guildPath('tickets/#categories'));
     await expect(page.getByText(t('common.bot_offline'))).toHaveCount(0);
     await expect(page.locator('[data-category-form]')).toHaveCount(0);
@@ -259,19 +259,6 @@ test.describe('Datei-Upload', () => {
     await page.locator('#save-form-btn').click();
     const body = await waitForBotCall('tickets/save-form');
     expect(body.fields[0]).toMatchObject({ max_values: 2, file_types: ['video', '.pdf', '.log'] });
-  });
-
-  test('älterer Bot ohne Dateitypen: Formular lässt sich trotzdem bearbeiten', async ({ page }) => {
-    await resetBot({ ...PREMIUM_FORMS, 'tickets/get-form': { data: {
-      id: 5, name: 'Alt', title: 'Alt',
-      fields: [{ type: 'file', label: 'Datei', description: null, placeholder: null, required: false,
-        min_length: null, max_length: null, max_values: 1, options: null }],
-    } } });
-    await page.goto(guildPath('tickets/#forms'));
-    await page.locator('[data-edit-form="5"]').click();
-    await expect(field(page, 0).locator('[data-file-group="0:image"]')).not.toBeChecked();
-    await page.locator('#save-form-btn').click();
-    expect((await waitForBotCall('tickets/save-form')).fields[0].file_types).toBeNull();
   });
 });
 

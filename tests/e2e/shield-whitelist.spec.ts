@@ -146,8 +146,8 @@ test('Nur „Server verwalten“: alles nur lesbar', async ({ page }) => {
   await expect(roleBox(page, MODS)).toBeDisabled();
 });
 
-test('älterer Bot ohne Whitelist: Shield-Tab wie bisher', async ({ page }) => {
-  await resetBot({ 'automod/shield-whitelist': { status: 404, error: 'unknown_action' } });
+test('Whitelist nicht ladbar: nur dieser Bereich fehlt', async ({ page }) => {
+  await resetBot({ 'automod/shield-whitelist': { status: 500, error: 'internal_error' } });
   await page.goto(PAGE);
   await expect(page.locator('#shield-toggle')).toBeVisible();
   await expect(page.locator('#shield-bots')).toHaveCount(0);
@@ -176,13 +176,11 @@ test.describe('Shield ausschalten nur durch den Owner', () => {
     await expect(page.locator('#shield-owner-hint')).toBeVisible();
   });
 
-  test('Owner und älterer Bot: frei schaltbar', async ({ page }) => {
-    for (const extra of [{ shield_can_disable: true }, {}]) {
-      await resetBot(withStatus({ shield_enabled: true, ...extra }));
-      await page.goto(PAGE);
-      await expect(page.locator('#shield-toggle')).toBeEnabled();
-      await expect(page.locator('#shield-owner-hint')).toBeHidden();
-    }
+  test('Owner: frei schaltbar', async ({ page }) => {
+    await resetBot(withStatus({ shield_enabled: true, shield_can_disable: true }));
+    await page.goto(PAGE);
+    await expect(page.locator('#shield-toggle')).toBeEnabled();
+    await expect(page.locator('#shield-owner-hint')).toBeHidden();
   });
 
   test('Bot lehnt Ausschalten ab: Meldung, bleibt an', async ({ page }) => {

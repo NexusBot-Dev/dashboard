@@ -4,9 +4,6 @@
 export const RULE_KINDS = ['spam', 'mentions', 'keywords', 'presets', 'links', 'names'] as const;
 export type RuleKind = (typeof RULE_KINDS)[number];
 
-/** Ohne AutoMod 2.0 (Testphase oder älterer Bot): nur diese drei, mit Schalter und Wortliste */
-export const LEGACY_KINDS: readonly RuleKind[] = ['spam', 'mentions', 'keywords'];
-
 export const PRESETS = ['profanity', 'sexual_content', 'slurs'] as const;
 
 /** Timeout-Stufen in Minuten (0 = aus). Discord erlaubt höchstens 4 Wochen. */
@@ -31,6 +28,7 @@ export interface RuleData {
   allow_list_count?: number;
 }
 
+/** Grenzen von Discord, der Bot schickt sie mit (systems/automod_rules.py) */
 export interface RuleLimits {
   custom_message: number;
   exempt_roles: number;
@@ -44,13 +42,6 @@ export interface RuleLimits {
   partners: number;
   link_allow_list: number;
 }
-
-/** Grenzen, falls der Bot sie nicht mitschickt (älterer Bot) — wie in systems/automod_rules.py */
-export const DEFAULT_LIMITS: RuleLimits = {
-  custom_message: 150, exempt_roles: 20, exempt_channels: 50, mention_limit: 50, timeout_minutes: 40320,
-  timeout_kinds: ['keywords', 'links', 'mentions'], words: 1000, allow_list: 1000, word_length: 60,
-  partners: 25, link_allow_list: 100,
-};
 
 /** Texte für Zusammenfassung und Timeout — Vorlagen mit {count}/{n}/{duration} */
 export interface RuleTexts {

@@ -1,13 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login, resetBot, waitForBotCall, botCalls, collectDialogs, guildPath, t } from './support/helpers';
-import { AUTOMOD_V2, CHANNELS, ROLES, defaultBotData } from './support/fixtures.mjs';
+import { AUTOMOD_STATUS, CHANNELS, ROLES } from './support/fixtures.mjs';
 
-// AutoMod 2.0: aufklappbare Karten mit Einstellungen (src/components/automod/RuleCard.astro), Übernehmen
-// fremder Regeln, Shield im eigenen Tab. Ohne v2 (Testphase, älterer Bot) bleibt es bei drei Karten.
+// AutoMod-Regeln: aufklappbare Karten mit Einstellungen (src/components/automod/RuleCard.astro), Übernehmen
+// fremder Regeln, Shield im eigenen Tab.
 
 const PAGE = guildPath('automod/');
-const withV2 = (rules: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({
-  'automod/status': { data: { ...AUTOMOD_V2, ...extra, rules: { ...AUTOMOD_V2.rules, ...rules } } },
+const withRules = (rules: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({
+  'automod/status': { data: { ...AUTOMOD_STATUS, ...extra, rules: { ...AUTOMOD_STATUS.rules, ...rules } } },
 });
 
 // Nutzdaten ohne Nutzer, Server und Sprache — die prüft waitForBotCall bei jedem Aufruf selbst
@@ -20,24 +20,8 @@ const field = (page: Page, kind: string, name: string) => card(page, kind).locat
 const save = (page: Page, kind: string, which: 'settings' | 'content') => form(page, kind, which).locator('[data-rule-save]');
 
 test.beforeEach(async ({ context }) => {
-  await resetBot(withV2());
+  await resetBot(withRules());
   await login(context);
-});
-
-test.describe('ohne AutoMod 2.0', () => {
-  test('Testphase oder älterer Bot: nur Anti-Spam, Mention-Spam, Wortfilter — ohne Einstellungen', async ({ page }) => {
-    await resetBot();   // Standard-Status ohne v2
-    await page.goto(PAGE);
-    await expect(page.locator('[data-rule-card]')).toHaveCount(3);
-    await expect(page.locator('[data-rule-expand]')).toHaveCount(0);
-    await expect(card(page, 'mentions')).toContainText(t('automod.mention_spam_desc_suffix'));
-    await expect(page.locator('#keywords-display')).toBeVisible();
-
-    await resetBot({ 'automod/status': { data: { ...defaultBotData['automod/status'], v2: false, rules: AUTOMOD_V2.rules, rule_limits: AUTOMOD_V2.rule_limits } } });
-    await page.reload();
-    await expect(page.locator('[data-rule-card]')).toHaveCount(3);
-    await expect(page.locator('[data-rule-expand]')).toHaveCount(0);
-  });
 });
 
 test.describe('Karten', () => {
@@ -51,7 +35,7 @@ test.describe('Karten', () => {
     await expect(card(page, 'links').locator('[data-rule-summary]')).toHaveText(
       [t('automod.summary_invites'), t('automod.summary_domains_one'), t('automod.summary_partners_one')].join(' · '),
     );
-    await expect(card(page, 'mentions')).toContainText(`5 ${t('automod.mention_spam_desc_suffix_v2')}`);
+    await expect(card(page, 'mentions')).toContainText(`5 ${t('automod.mention_spam_desc_suffix')}`);
 
     const panel = page.locator('#rule-panel-spam');
     await expect(panel).toBeHidden();
@@ -68,7 +52,7 @@ test.describe('Karten', () => {
     await expect(card(page, 'presets').locator('[data-rule-expand]')).toHaveCount(0);
 
     await resetBot({
-      ...withV2({ presets: { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0, presets: ['slurs'], allow_list: [] } }),
+      ...withRules({ presets: { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0, presets: ['slurs'], allow_list: [] } }),
       'automod/toggle-rule': { data: { rule_key: 'presets', enabled: true } },
     });
     await card(page, 'presets').locator('[data-automod-toggle]').click();
@@ -127,7 +111,7 @@ test.describe('Einstellungen', () => {
 
   test('Zeitangaben in Einzahl und Mehrzahl, ohne „Tag(e)“', async ({ page }) => {
     // 2 Tage hat ein Admin in Discord gesetzt – der Wert bleibt wählbar
-    await resetBot(withV2({ keywords: { ...AUTOMOD_V2.rules.keywords, timeout_minutes: 2880 } }));
+    await resetBot(withRules({ keywords: { ...AUTOMOD_STATUS.rules.keywords, timeout_minutes: 2880 } }));
     await page.goto(PAGE);
     await expand(page, 'keywords');
     const option = (minutes: number) => field(page, 'keywords', 'timeout_minutes').locator(`option[value="${minutes}"]`);
@@ -143,7 +127,7 @@ test.describe('Einstellungen', () => {
   });
 
   test('Fehler des Bots: Meldung, Eingabe bleibt, Speichern wieder möglich', async ({ page }) => {
-    await resetBot({ ...withV2(), 'automod/rule-settings': { status: 400, error: 'Der Hinweis ist zu lang.' } });
+    await resetBot({ ...withRules(), 'automod/rule-settings': { status: 400, error: 'Der Hinweis ist zu lang.' } });
     await page.goto(PAGE);
     const dialogs = collectDialogs(page);
     await expand(page, 'spam');
@@ -155,9 +139,9 @@ test.describe('Einstellungen', () => {
   });
 
   test('in Discord ausgenommener Channel, den das Dashboard nicht kennt, bleibt beim Speichern erhalten', async ({ page }) => {
-    const spam = { ...AUTOMOD_V2.rules.spam, exempt_channel_ids: ['999999999999999999'] };
+    const spam = { ...AUTOMOD_STATUS.rules.spam, exempt_channel_ids: ['999999999999999999'] };
     // Wie der echte Bot: antwortet mit dem tatsächlichen Stand der Regel in Discord
-    await resetBot({ ...withV2({ spam }), 'automod/rule-settings': { data: { rule_key: 'spam', ...spam, custom_message: 'x' } } });
+    await resetBot({ ...withRules({ spam }), 'automod/rule-settings': { data: { rule_key: 'spam', ...spam, custom_message: 'x' } } });
     await page.goto(PAGE);
     await expand(page, 'spam');
     await expect(field(page, 'spam', 'exempt_channel_ids').getByLabel('#999999999999999999')).toBeChecked();
@@ -175,7 +159,7 @@ test.describe('Einstellungen', () => {
 
 test.describe('Inhalte', () => {
   test('Wortlisten: Listen wählen und erlaubte Wörter', async ({ page }) => {
-    await resetBot(withV2({ presets: { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0, presets: ['slurs'], allow_list: [] } }));
+    await resetBot(withRules({ presets: { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0, presets: ['slurs'], allow_list: [] } }));
     await page.goto(PAGE);
     await expand(page, 'presets');
     await field(page, 'presets', 'presets').getByLabel(t('automod.preset_profanity')).check();
@@ -206,7 +190,7 @@ test.describe('Inhalte', () => {
   });
 
   test('Namensfilter: Wörter, nur Rollen als Ausnahme, kein Hinweis und kein Timeout', async ({ page }) => {
-    await resetBot(withV2({ names: { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0, keywords: [] } }, { foreign_rules: {} }));
+    await resetBot(withRules({ names: { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0, keywords: [] } }, { foreign_rules: {} }));
     await page.goto(PAGE);
     await expand(page, 'names');
     for (const name of ['custom_message', 'timeout_minutes', 'exempt_channel_ids']) await expect(field(page, 'names', name)).toHaveCount(0);
@@ -220,7 +204,7 @@ test.describe('Namensfilter nur auf Community-Servern', () => {
   const NAMES_ON = { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0, keywords: ['admin'] };
 
   test('kein Community-Server: Schalter gesperrt, Hinweis statt „zum Einrichten einschalten“', async ({ page }) => {
-    await resetBot(withV2({}, { foreign_rules: {}, community: false }));
+    await resetBot(withRules({}, { foreign_rules: {}, community: false }));
     await page.goto(PAGE);
     const names = card(page, 'names');
     await expect(names.locator('[data-automod-toggle]')).toBeDisabled();
@@ -228,19 +212,16 @@ test.describe('Namensfilter nur auf Community-Servern', () => {
     await expect(names.locator('[data-rule-setup-hint]')).toHaveCount(0);
     await expect(card(page, 'presets').locator('[data-automod-toggle]')).toBeEnabled();   // andere Regeln wie gewohnt
 
-    // Community-Server und älterer Bot (liefert community nicht): wie bisher
-    for (const extra of [{ community: true }, {}]) {
-      await resetBot(withV2({}, { foreign_rules: {}, ...extra }));
-      await page.reload();
-      await expect(names.locator('[data-automod-toggle]')).toBeEnabled();
-      await expect(names.locator('[data-rule-community]')).toHaveCount(0);
-      await expect(names.locator('[data-rule-setup-hint]')).toHaveText(t('automod.setup_hint'));
-    }
+    await resetBot(withRules({}, { foreign_rules: {}, community: true }));
+    await page.reload();
+    await expect(names.locator('[data-automod-toggle]')).toBeEnabled();
+    await expect(names.locator('[data-rule-community]')).toHaveCount(0);
+    await expect(names.locator('[data-rule-setup-hint]')).toHaveText(t('automod.setup_hint'));
   });
 
   test('laufende Regel lässt sich ausschalten, danach gesperrt', async ({ page }) => {
     await resetBot({
-      ...withV2({ names: NAMES_ON }, { foreign_rules: {}, community: false }),
+      ...withRules({ names: NAMES_ON }, { foreign_rules: {}, community: false }),
       'automod/toggle-rule': { data: { rule_key: 'names', enabled: false } },
     });
     await page.goto(PAGE);
@@ -257,7 +238,7 @@ test.describe('Namensfilter nur auf Community-Servern', () => {
   });
 
   test('fremde Regel auf dem Platz: nur der Hinweis zum Übernehmen', async ({ page }) => {
-    await resetBot(withV2({}, { community: false }));
+    await resetBot(withRules({}, { community: false }));
     await page.goto(PAGE);
     await expect(card(page, 'names').locator('[data-rule-foreign]')).toBeVisible();
     await expect(card(page, 'names').locator('[data-rule-community]')).toHaveCount(0);
@@ -282,7 +263,7 @@ test.describe('Fremde Regel übernehmen', () => {
     expect(await botCalls('automod/adopt-rule')).toHaveLength(0);   // abgebrochen
 
     accept = true;
-    await resetBot(withV2({ names: { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0, keywords: ['a'] } }, { foreign_rules: {} }));
+    await resetBot(withRules({ names: { enabled: true, custom_message: null, exempt_role_ids: [], exempt_channel_ids: [], timeout_minutes: 0, keywords: ['a'] } }, { foreign_rules: {} }));
     await names.locator('[data-automod-adopt]').click();
     expect(payload(await waitForBotCall('automod/adopt-rule'))).toEqual({ rule_key: 'names' });
     await expect(names.locator('[data-automod-toggle]')).toBeVisible();   // nach dem Neuladen

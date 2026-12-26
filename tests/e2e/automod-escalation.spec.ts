@@ -1,12 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login, resetBot, waitForBotCall, collectDialogs, guildPath, t } from './support/helpers';
-import { AUTOMOD_V2, defaultBotData } from './support/fixtures.mjs';
+import { AUTOMOD_STATUS } from './support/fixtures.mjs';
 
 // Eskalation im AutoMod-Tab (src/components/automod/EscalationCard.astro, Bot: systems/automod_escalation.py).
 
 const PAGE = guildPath('automod/');
-const withEscalation = (values: Record<string, unknown> | null) => ({
-  'automod/status': { data: { ...AUTOMOD_V2, escalation: values === null ? null : { ...AUTOMOD_V2.escalation, ...values } } },
+const withEscalation = (values: Record<string, unknown>) => ({
+  'automod/status': { data: { ...AUTOMOD_STATUS, escalation: { ...AUTOMOD_STATUS.escalation, ...values } } },
 });
 const payload = ({ acting_user_id: _u, guild_id: _g, lang: _l, ...rest }: Record<string, unknown>) => rest;
 
@@ -34,23 +34,6 @@ test('Zeitangaben in Einzahl und Mehrzahl, ohne „Tag(e)“', async ({ page }) 
   for (const field of ['window_minutes', 'timeout_minutes']) {
     for (const text of await stepField(page, 0, field).locator('option').allTextContents()) expect(text).not.toMatch(/\(/);
   }
-});
-
-test('nicht in der Testphase und ohne AutoMod 2.0', async ({ page }) => {
-  await resetBot(withEscalation(null));
-  await page.goto(PAGE);
-  await expect(page.locator('[data-rule-card]').first()).toBeVisible();
-  await expect(card(page)).toHaveCount(0);
-
-  await resetBot();   // älterer Bot ohne v2
-  await page.reload();
-  await expect(card(page)).toHaveCount(0);
-
-  // Testphase: v2 aus, auch wenn Eskalations-Daten dabei wären
-  await resetBot({ 'automod/status': { data: { ...AUTOMOD_V2, v2: false } } });
-  await page.reload();
-  await expect(page.locator('[data-rule-card]').first()).toBeVisible();
-  await expect(card(page)).toHaveCount(0);
 });
 
 test('zeigt die gespeicherte Stufe, Speichern erst nach Änderung', async ({ page }) => {
@@ -158,7 +141,7 @@ test('Premium ausgelaufen: Hinweis, erst nach Entfernen speicherbar', async ({ p
 });
 
 test('Schalter zeigt, was der Bot zurückmeldet', async ({ page }) => {
-  await resetBot({ ...withEscalation({}), 'automod/escalation': { data: { ...AUTOMOD_V2.escalation, enabled: false } } });
+  await resetBot({ ...withEscalation({}), 'automod/escalation': { data: { ...AUTOMOD_STATUS.escalation, enabled: false } } });
   await page.goto(PAGE);
   await toggle(page).click();
   await waitForBotCall('automod/escalation');
@@ -187,10 +170,4 @@ test('Fehler des Bots: Meldung, Zustand bleibt', async ({ page }) => {
   await saveBtn(page).click();
   await expect.poll(() => dialogs.length).toBe(2);
   await expect(saveBtn(page)).toBeEnabled();   // noch nicht gespeichert
-});
-
-test('Status ohne Eskalation (Standard-Fixture) ändert nichts an der Seite', async ({ page }) => {
-  await resetBot({ 'automod/status': { data: { ...defaultBotData['automod/status'] } } });
-  await page.goto(PAGE);
-  await expect(card(page)).toHaveCount(0);
 });

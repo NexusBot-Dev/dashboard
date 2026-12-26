@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { botCalls, dbQuery, guildPath, login, resetBot, t } from './support/helpers';
-import { AUTOMOD_V2, CHANNELS, HIDDEN_CHANNEL_NAME, MODERATOR_ID, defaultBotData } from './support/fixtures.mjs';
+import { AUTOMOD_STATUS, CHANNELS, HIDDEN_CHANNEL_NAME, MODERATOR_ID, defaultBotData } from './support/fixtures.mjs';
 import { GUILD_ID, SESSION_ENCRYPTION_KEY } from './support/env.mjs';
 
 // Kanäle, die der eingeloggte User in Discord nicht sehen darf, schickt der Bot ohne Namen (hidden: true).
@@ -109,7 +109,7 @@ test('AutoMod: versteckter Kanal erscheint nur, wenn er schon ausgenommen ist', 
   const exemptList = (page: Page) => page.locator('[data-rule-card="spam"] [data-field="exempt_channel_ids"]');
   const secretLabel = (page: Page) => exemptList(page).locator('label').filter({ has: page.locator(`input[value="${SECRET.id}"]`) });
   const withSpam = (exempt: string[]) => ({
-    'automod/status': { data: { ...AUTOMOD_V2, rules: { ...AUTOMOD_V2.rules, spam: { ...AUTOMOD_V2.rules.spam, exempt_channel_ids: exempt } } } },
+    'automod/status': { data: { ...AUTOMOD_STATUS, rules: { ...AUTOMOD_STATUS.rules, spam: { ...AUTOMOD_STATUS.rules.spam, exempt_channel_ids: exempt } } } },
   });
 
   await resetBot(withSpam([]));

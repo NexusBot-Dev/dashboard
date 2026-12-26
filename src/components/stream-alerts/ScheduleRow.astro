@@ -4,7 +4,7 @@
 import PlatformIcon from '../icons/PlatformIcon.astro';
 import Switch from '../Switch.astro';
 import { PLATFORM_META } from '../../lib/streamPlatforms';
-import { SCHEDULE_IMAGE_SOURCES, scheduleCustomEditable, scheduleImageOptions, scheduleImageSelectable, scheduleRowText, type ScheduleEntry, type ScheduleTexts } from '../../lib/streamSchedule';
+import { SCHEDULE_IMAGE_SOURCES, scheduleImageOptions, scheduleRowText, type ScheduleEntry, type ScheduleTexts } from '../../lib/streamSchedule';
 
 interface Props {
   entry?: ScheduleEntry;
@@ -18,6 +18,7 @@ interface Props {
 const { entry, texts, disabled, botOnline, premium, imageLabel } = Astro.props;
 const { status, error } = entry ? scheduleRowText(entry, texts, premium) : { status: '', error: '' };
 // Ohne entry (Vorlage): alle Quellen — das Skript baut die Auswahl pro Zeile neu
+// Bildauswahl und „Text & Bild“ gibt es nur für eingeschaltete Kanäle
 const sources = entry ? scheduleImageOptions(entry, premium) : SCHEDULE_IMAGE_SOURCES;
 ---
 
@@ -29,11 +30,11 @@ const sources = entry ? scheduleImageOptions(entry, premium) : SCHEDULE_IMAGE_SO
     <p class:list={['text-xs text-amber-400', { hidden: !error }]} data-field="error">{error}</p>
   </div>
   <button type="button" data-schedule-custom disabled={!botOnline}
-    class:list={['row-action', { hidden: !entry || !scheduleCustomEditable(entry) }]}>
+    class:list={['row-action', { hidden: !entry?.enabled }]}>
     {texts.customButton}
   </button>
   <select data-schedule-image data-initial={entry?.image_source ?? ''} aria-label={imageLabel} disabled={!botOnline}
-    class:list={['px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50', { hidden: !entry || !scheduleImageSelectable(entry) }]}>
+    class:list={['px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50', { hidden: !entry?.enabled }]}>
     {sources.map((source) => <option value={source} selected={entry?.image_source === source}>{texts.images[source]}</option>)}
   </select>
   <Switch checked={entry?.enabled ?? false} disabled={disabled} data-schedule-toggle=""

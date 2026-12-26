@@ -103,12 +103,14 @@ test.describe('Regeln und Shield', () => {
     await expectOn(ruleSwitch(page, 'spam'), false);
     await expect(ruleSwitch(page, 'spam')).toBeEnabled();
 
+    await resetBot({ 'automod/toggle-rule': { data: { rule_key: 'spam', enabled: true } } });
     await ruleSwitch(page, 'spam').click();
-    await waitForBotCall('automod/toggle-rule', 1);
+    await waitForBotCall('automod/toggle-rule');
     await expectOn(ruleSwitch(page, 'spam'), true);
 
+    await resetBot();
     await ruleSwitch(page, 'mentions').click();
-    expect(await waitForBotCall('automod/toggle-rule', 2)).toMatchObject({ rule_key: 'mentions' });
+    expect(await waitForBotCall('automod/toggle-rule')).toMatchObject({ rule_key: 'mentions' });
     await expectOn(ruleSwitch(page, 'mentions'), true);
   });
 
@@ -271,15 +273,6 @@ test.describe('Honeypot bearbeiten', () => {
     await page.goto(HONEYPOT_PAGE);
     await expect(page.locator('#honeypot-days')).toHaveValue('5');
     await expect(page.locator('#honeypot-days option')).toHaveText(['1 Tag', '3 Tage', '5 Tage', '7 Tage', '14 Tage', '28 Tage'].map((x) => x));
-  });
-
-  test('ältere Bot-Version ohne neue Felder: bisheriges Verhalten als Standard', async ({ page }) => {
-    const { honeypot_title, honeypot_text, honeypot_punish_members, honeypot_punish_bots, honeypot_day_options, ...old } = status as any;
-    await resetBot({ 'automod/status': { data: { ...old, ...ACTIVE } } });
-    await page.goto(HONEYPOT_PAGE);
-    await expect(page.locator('#honeypot-punish-members')).toHaveValue('timeout');
-    await expect(page.locator('#honeypot-punish-bots')).toHaveValue('kick');
-    await expect(titleInput(page)).toHaveValue('');
   });
 
   test('Text speichern: erst nach Änderung möglich, schickt Titel und Text, übernimmt den Stand des Bots', async ({ page }) => {

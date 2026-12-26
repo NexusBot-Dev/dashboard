@@ -1,18 +1,18 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login, resetBot, waitForBotCall, guildPath } from './support/helpers';
-import { AUTOMOD_V2, CHANNELS, defaultBotData } from './support/fixtures.mjs';
+import { AUTOMOD_STATUS, CHANNELS, defaultBotData } from './support/fixtures.mjs';
 
 // Zeichenzähler unter Textfeldern mit Limit (src/components/CharCounter.astro, src/scripts/char-counter.ts).
 
 const PAGE = guildPath('automod/');
-const withV2 = (rules: Record<string, unknown> = {}) => ({
-  'automod/status': { data: { ...AUTOMOD_V2, rules: { ...AUTOMOD_V2.rules, ...rules } } },
+const withRules = (rules: Record<string, unknown> = {}) => ({
+  'automod/status': { data: { ...AUTOMOD_STATUS, rules: { ...AUTOMOD_STATUS.rules, ...rules } } },
 });
 const counter = (page: Page, id: string) => page.locator(`[data-char-counter="${id}"]`);
 const level = (page: Page, id: string) => counter(page, id).getAttribute('data-level');
 
 test.beforeEach(async ({ context }) => {
-  await resetBot(withV2());
+  await resetBot(withRules());
   await login(context);
 });
 
@@ -39,8 +39,8 @@ test('Hinweis-Text: zählt beim Tippen, gelb ab 90 %, rot am Limit', async ({ pa
 });
 
 test('gespeicherter Hinweis: richtiger Startwert, nach Speichern Stand des Bots', async ({ page }) => {
-  const spam = { ...AUTOMOD_V2.rules.spam, custom_message: 'Bitte nicht spammen.' };
-  await resetBot({ ...withV2({ spam }), 'automod/rule-settings': { data: { rule_key: 'spam', ...spam, custom_message: 'Kurz' } } });
+  const spam = { ...AUTOMOD_STATUS.rules.spam, custom_message: 'Bitte nicht spammen.' };
+  await resetBot({ ...withRules({ spam }), 'automod/rule-settings': { data: { rule_key: 'spam', ...spam, custom_message: 'Kurz' } } });
   await page.goto(PAGE);
   await page.locator('[data-rule-card="spam"] [data-rule-expand]').click();
   await expect(counter(page, 'custom-message-spam')).toHaveText('20 / 150');
@@ -55,8 +55,8 @@ test('gespeicherter Hinweis: richtiger Startwert, nach Speichern Stand des Bots'
 test.describe('ohne Skript', () => {
   test.use({ javaScriptEnabled: false });
   test('Startwert kommt vom Server', async ({ page }) => {
-    const spam = { ...AUTOMOD_V2.rules.spam, custom_message: 'Bitte nicht spammen.' };
-    await resetBot(withV2({ spam }));
+    const spam = { ...AUTOMOD_STATUS.rules.spam, custom_message: 'Bitte nicht spammen.' };
+    await resetBot(withRules({ spam }));
     await page.goto(PAGE);
     await expect(counter(page, 'custom-message-spam')).toHaveText('20 / 150');
   });

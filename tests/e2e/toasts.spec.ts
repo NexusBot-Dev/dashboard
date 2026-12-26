@@ -1,12 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login, resetBot, waitForBotCall, collectDialogs, expectSaved, guildPath, dbQuery, t } from './support/helpers';
-import { AUTOMOD_V2, CHANNELS, ROLES } from './support/fixtures.mjs';
+import { AUTOMOD_STATUS, CHANNELS, ROLES } from './support/fixtures.mjs';
 import { GUILD_ID } from './support/env.mjs';
 
 // Kurze Meldungen unten rechts (src/scripts/toast.ts): „Gespeichert“, Fehler und Hinweise statt alert()
 
 const toast = (page: Page, kind: string) => page.locator(`#toasts [data-toast="${kind}"]`);
-const HONEYPOT = { ...AUTOMOD_V2, honeypot_channel_id: CHANNELS[0].id };
+const HONEYPOT = { ...AUTOMOD_STATUS, honeypot_channel_id: CHANNELS[0].id };
 
 test.beforeEach(async ({ context }) => {
   await resetBot({ 'automod/status': { data: HONEYPOT } });

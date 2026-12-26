@@ -8,9 +8,9 @@ export interface ScheduleEntry {
   active: boolean;        // eingeschaltet und im Limit
   error: ScheduleError | null;
   events: number;         // kommende Events, die der Bot angelegt hat
-  image_source?: ScheduleImageSource;   // ältere Bots schicken es nicht — dann keine Auswahl
-  custom_text?: string | null;          // gespeicherter eigener Text (gilt nur mit Premium); ältere Bots: fehlt
-  custom_image_hash?: string | null;    // eigenes Bild gespeichert? (Bild selbst: schedule-custom-image)
+  image_source: ScheduleImageSource;
+  custom_text: string | null;          // gespeicherter eigener Text (gilt nur mit Premium)
+  custom_image_hash: string | null;    // eigenes Bild gespeichert? (Bild selbst: schedule-custom-image)
 }
 
 export type ScheduleImageSource = 'banner' | 'offline' | 'none' | 'custom';
@@ -38,7 +38,6 @@ export interface ScheduleOverview {
   premium_days: number;
   premium_active: boolean;
   can_create_events: boolean;
-  available?: boolean;     // false: Testphase, auf diesem Server noch nicht nutzbar (ältere Bots schicken es nicht)
 }
 
 export interface ScheduleTexts {
@@ -54,16 +53,10 @@ export interface ScheduleTexts {
   customSet: string;      // Zusatz in der Statuszeile, wenn ein eigener Text gilt
 }
 
-/** Bildquelle wählbar? Nur für eingeschaltete Kanäle — und nur, wenn der Bot sie kennt (neuere Versionen). */
-export const scheduleImageSelectable = (entry: ScheduleEntry) => entry.enabled && entry.image_source !== undefined;
-
 /** Wählbare Bildquellen: „Eigenes Bild“ nur mit Premium und gespeichertem Bild (wie im Discord-Panel). */
 export function scheduleImageOptions(entry: ScheduleEntry, premium: boolean): ScheduleImageSource[] {
   return SCHEDULE_IMAGE_SOURCES.filter((source) => source !== 'custom' || (premium && Boolean(entry.custom_image_hash)));
 }
-
-/** Button „Text & Bild“: für eingeschaltete Kanäle, wenn der Bot die Funktion kennt (neuere Versionen). */
-export const scheduleCustomEditable = (entry: ScheduleEntry) => entry.enabled && entry.custom_text !== undefined;
 
 /** Eigener Text mit Platzhaltern füllen — wie render_text im Bot: unbekannte Platzhalter bleiben stehen. */
 export function renderScheduleText(template: string, values: Record<(typeof SCHEDULE_TEXT_PLACEHOLDERS)[number], string>): string {

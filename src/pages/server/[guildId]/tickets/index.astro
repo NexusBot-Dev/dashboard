@@ -58,7 +58,7 @@ async function loadBotData() {
   }
 }
 
-// Formulare getrennt laden: Fehlt die Aktion (älterer Bot), bleibt der Rest der Seite nutzbar
+// Formulare getrennt laden: Scheitert nur das, bleibt der Rest der Seite nutzbar
 async function loadForms(): Promise<FormsResult | null> {
   try {
     return await callGuildAction(Astro, 'tickets', 'list-forms', guildId!);
@@ -67,7 +67,7 @@ async function loadForms(): Promise<FormsResult | null> {
   }
 }
 
-// Panels getrennt laden: Fehlt die Aktion (älterer Bot), bleibt der Rest der Seite nutzbar
+// Panels getrennt laden: Scheitert nur das, bleibt der Rest der Seite nutzbar
 async function loadPanels(): Promise<PanelsResult | null> {
   try {
     return await callGuildAction(Astro, 'tickets', 'list-panels', guildId!);

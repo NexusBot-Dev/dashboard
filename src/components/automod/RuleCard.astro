@@ -1,7 +1,6 @@
 ---
 // Eine AutoMod-Regel als aufklappbare Karte (Seite: src/pages/server/[guildId]/automod/index.astro,
-// Verhalten: src/scripts/pages/automod.ts). Mit AutoMod 2.0 (v2) klappen Einstellungen und Inhalt auf;
-// ohne v2 nur Schalter (und beim Wortfilter die Wortliste) wie bisher.
+// Verhalten: src/scripts/pages/automod.ts). Einstellungen und Inhalt klappen auf, sobald es die Regel gibt.
 import CharCounter from '../CharCounter.astro';
 import Switch from '../Switch.astro';
 import { partnerLink, PRESETS, ruleSummary, timeoutLabel, timeoutOptions, type RuleData, type RuleKind, type RuleLimits, type RuleTexts } from '../../lib/automodRules';
@@ -11,9 +10,7 @@ interface Props {
   kind: RuleKind;
   title: string;
   description: string;
-  rule: RuleData | null;
-  enabled: boolean;
-  v2: boolean;
+  rule: RuleData | null;   // null: noch nicht angelegt
   foreignName?: string;
   limits: RuleLimits;
   texts: RuleTexts;
@@ -24,12 +21,13 @@ interface Props {
   needsCommunity?: boolean;
 }
 
-const { kind, title, description, rule, enabled, v2, foreignName, limits, texts, roles, channels, botOnline, needsCommunity: community = false } = Astro.props;
+const { kind, title, description, rule, foreignName, limits, texts, roles, channels, botOnline, needsCommunity: community = false } = Astro.props;
 // Fremde Regel auf dem Platz: Dort steht der Hinweis zum Übernehmen, kein Schalter
 const needsCommunity = community && !foreignName;
 const t = Astro.locals.t;
 const panelId = `rule-panel-${kind}`;
-const summary = v2 && rule ? ruleSummary(kind, rule, texts) : '';
+const enabled = rule?.enabled ?? false;
+const summary = rule ? ruleSummary(kind, rule, texts) : '';
 const hasTimeout = limits.timeout_kinds.includes(kind);
 const isNames = kind === 'names';
 
@@ -68,9 +66,9 @@ const channelOptions = rule ? [...channels, ...rule.exempt_channel_ids.filter((i
 
   <slot />
 
-  {v2 && !rule && !foreignName && !needsCommunity && <p class="mt-3 text-xs text-slate-400" data-rule-setup-hint>{t('automod.setup_hint')}</p>}
+  {!rule && !foreignName && !needsCommunity && <p class="mt-3 text-xs text-slate-400" data-rule-setup-hint>{t('automod.setup_hint')}</p>}
 
-  {v2 && rule && (
+  {rule && (
     <>
       <button type="button" data-rule-expand aria-expanded="false" aria-controls={panelId}
         class="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary-400 hover:underline">

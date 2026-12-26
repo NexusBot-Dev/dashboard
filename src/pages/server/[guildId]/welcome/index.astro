@@ -56,7 +56,7 @@ const botInfoPromise = (async () => {
   }
 })();
 
-// Auto-Rollen getrennt laden: Scheitert nur das (z. B. ältere Bot-Version), bleiben die übrigen Tabs nutzbar
+// Auto-Rollen getrennt laden: Scheitert nur das, bleiben die übrigen Tabs nutzbar
 const autoRolesPromise = (async () => {
   try {
     const [autoRoles, rolesResult] = await Promise.all([

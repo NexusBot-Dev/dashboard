@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectDialogs, guildPath, login, resetBot, t } from './support/helpers';
+import { AUTOMOD_STATUS } from './support/fixtures.mjs';
 
 // Markdown-Leiste (src/components/MarkdownToolbar.astro): über jedem Textfeld dieselbe, immer mit Emoji-Auswahl.
 // Einfügen an der Cursor-Stelle, Zähler und Speichern: stream-alerts.spec.ts
@@ -89,7 +90,7 @@ test('Hinweistext in Ticket-Formularen: dieselbe Leiste, auch nach dem Umbauen d
 
 test('gesperrtes Textfeld: auch die Leiste ist gesperrt', async ({ page }) => {
   await resetBot({ 'automod/status': { data: {
-    guild_id: '100000000000000001', status: {}, keywords: [], honeypot_channel_id: '200000000000000001', honeypot_can_edit: false,
+    ...AUTOMOD_STATUS, honeypot_channel_id: '200000000000000001', honeypot_can_edit: false,
     honeypot_title: 'Falle', honeypot_text: 'Nicht schreiben',
   } } });
   await page.goto(guildPath('automod/'));

@@ -810,7 +810,7 @@
     "vote_thanks_dismiss": "Hide until you can vote again"
   },
   "landing": {
-    "page_title": "Welcome | Nexus Hub",
+    "page_title": "Welcome",
     "headline_prefix": "Welcome to the",
     "headline_suffix": "Hub",
     "intro": "Manage your Discord servers, set up modules, and keep track of all activity.",

@@ -810,7 +810,7 @@
     "vote_thanks_dismiss": "Ocultar hasta que puedas volver a votar"
   },
   "landing": {
-    "page_title": "Te damos la bienvenida | Nexus Hub",
+    "page_title": "Te damos la bienvenida",
     "headline_prefix": "Te damos la bienvenida a",
     "headline_suffix": "Hub",
     "intro": "Administra tus servidores de Discord, configura módulos y mantén una visión general de toda la actividad.",

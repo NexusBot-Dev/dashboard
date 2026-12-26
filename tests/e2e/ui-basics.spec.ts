@@ -232,6 +232,22 @@ test('404-Seite in der eingestellten Sprache', async ({ page }) => {
   }
 });
 
+test('Browser-Tab: „Titel | Nexus Hub“, der Name steht genau einmal da', async ({ page, context }) => {
+  const once = /^[^|]+ \| Nexus Hub$/;
+  for (const path of [...PAGES.map((sub) => guildPath(sub)), '/server/', '/gibt-es-nicht/']) {
+    await page.goto(path);
+    expect.soft(await page.title(), path).toMatch(once);
+  }
+  await context.clearCookies();   // Startseite: für alle, die nicht eingeloggt sind
+  for (const lang of ['de', 'en', 'es', 'pt']) {
+    await page.goto('/');
+    await useLang(page, lang);
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    expect.soft(await page.title(), lang).toMatch(once);
+  }
+});
+
 test('Alter der Tickets in der eingestellten Sprache', async ({ page }) => {
   const created = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   await resetBot({ 'guild/overview': { data: {
